@@ -23,6 +23,10 @@ namespace Attax.Console {
             var redSpec = PlayerSpec.Parse(o.Red);
             var blueSpec = PlayerSpec.Parse(o.Blue ?? o.Red);
             var teacherSpec = o.Teacher == null ? null : ParseTeacher(o.Teacher, o.TeacherRandomTies);
+            string? teacherKey = teacherSpec?.SearchKey();
+            bool canReuseRed = CanReuseTeacherMove(redSpec);
+            bool canReuseBlue = CanReuseTeacherMove(blueSpec);
+            bool CanReuseTeacherMove(PlayerSpec mover) => teacherKey != null && mover.IsSearch && mover.Temp <= 0f && mover.TopK <= 1 && mover.SearchKey() == teacherKey;
             int parallel = o.Parallel > 0 ? o.Parallel : Environment.ProcessorCount;
             // Self-play search defaults to training mode (no null-move / quiescence), as the classic generator always did.
             using var models = CreateModelSource(parallel, redSpec, blueSpec, teacherSpec);
@@ -76,13 +80,11 @@ namespace Attax.Console {
                     onMove: (ply, side, b, d) => {
                         var obs = new PositionSampler.Observed { Ply = (ushort)ply, Board = b.Clone(), Side = side, PlayedAction = d.Action, PlayedRandom = d.IsExploration };
                         // The mover already ran exactly the teacher's greedy search on exactly this position: reuse it.
-                        var mover = side == PlayerColor.Red ? redSpec : blueSpec;
-                        if (teacherSpec != null && !d.IsExploration && mover.IsSearch && mover.Temp <= 0f && mover.TopK <= 1
-                            && mover.SearchKey() == teacherSpec.SearchKey())
+                        if (!d.IsExploration && (side == PlayerColor.Red ? canReuseRed : canReuseBlue))
                         {
                             obs.ReusableTeacherAction = d.Action;
                             // The score is only trusted from a heuristic search that finished its real depth (a budget fallback is a depth-1 value).
-                            obs.HasReusableScore = d.HasScore && !d.UsedFallback && teacherSpec.Kind == PlayerKind.Classic;
+                            obs.HasReusableScore = d.HasScore && !d.UsedFallback && keepScores;
                             obs.ReusableTeacherScore = d.Score;
                         }
                         sampler.Observe(obs, d.LegalCount);

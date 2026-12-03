@@ -113,13 +113,13 @@ namespace Attax.Core.Tests {
 
         [Fact]
         public void NewKeys_Parse_RoundTrip_AndAreRejectedWhereMeaningless() {
-            var s = PlayerSpec.Parse("classic:depth=4,quiescence=false,p.root.riskpoints=1.2,p.eval.centerControlTable.24=4");
-            Assert.False(s.Quiescence.Value);
+            var s = PlayerSpec.Parse("classic:depth=4,qdepth=0,p.root.riskpoints=1.2,p.eval.centerControlTable.24=4");
+            Assert.Equal(0, s.QDepth);
             Assert.Equal(2, s.Overrides.Count);
             Assert.Equal(s, PlayerSpec.Parse(s.ToString()));
             Assert.Contains("p.root.riskPoints=1.2", s.ToString());      // canonical spelling
 
-            foreach (var bad in new[] { "policy:model=m.onnx,quiescence=true", "policy:model=m.onnx,p.root.riskPoints=1", "random:params=x.json",
+            foreach (var bad in new[] { "policy:model=m.onnx,qdepth=0", "policy:model=m.onnx,p.root.riskPoints=1", "random:params=x.json",
                                         "classic:p.root.riskPoints=1,p.root.riskPoints=2", "classic:p.nope.x=1", "classic:p.root.riskPoints=abc" })
                 Assert.Throws<FormatException>(() => PlayerSpec.Parse(bad));
         }
@@ -145,7 +145,7 @@ namespace Attax.Core.Tests {
             Assert.NotEqual(PlayerSpec.Parse("classic:depth=3").SearchKey(), PlayerSpec.Parse("classic:depth=3,ties=false").SearchKey());
             var a = PlayerSpec.Parse("classic:depth=3");
             var b = PlayerSpec.Parse("classic:depth=3,p.root.riskPoints=1.5");
-            var c = PlayerSpec.Parse("classic:depth=3,quiescence=false");
+            var c = PlayerSpec.Parse("classic:depth=3,qdepth=0");
             Assert.NotEqual(a.SearchKey(), b.SearchKey());
             Assert.NotEqual(a.SearchKey(), c.SearchKey());
             Assert.Equal(a.SearchKey(), PlayerSpec.Parse("classic:depth=3,temp=1,topk=3").SearchKey());
@@ -167,7 +167,7 @@ namespace Attax.Core.Tests {
         public void Describe_ShowsEffectiveModeQuiescenceAndParams() {
             Assert.Contains("normal", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3"), defaultTrain: false));
             Assert.Contains("quiescence=on", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3"), defaultTrain: false));
-            Assert.Contains("quiescence=off", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3,quiescence=false"), defaultTrain: false));
+            Assert.Contains("quiescence=off", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3,qdepth=0"), defaultTrain: false));
             Assert.Contains("training", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3"), defaultTrain: true));
             Assert.Contains("(= engine-params.json)", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3"), false));
             Assert.DoesNotContain("(= engine-params.json)", PlayerFactory.Describe(PlayerSpec.Parse("classic:depth=3,p.root.riskPoints=1"), false));
@@ -180,7 +180,8 @@ namespace Attax.Core.Tests {
             var start = TestBoards.Parse("R.....B", ".......", ".......", ".......", ".......", ".......", "B.....R");
             var spec = PlayerSpec.Parse("classic:depth=3");
             using var viaPlayer = PlayerFactory.Create(spec, null, 5, defaultTrain: false);
-            var engine = new AtaxxAIEngine(Prm.Base(), new AIEngineConfig { AiDepth = 3, DisableParallelRootSearch = true, Seed = 5 });   // the player uses the engine default for ties too
+            using var engine = new AtaxxAIEngine(Prm.Base(), AiTierResolver.Resolve(AiTierFile.LoadBase())
+                .ToEngineConfig(new AIEngineConfig { DisableParallelRootSearch = true, Seed = 5 }));   // the player uses the engine default for ties too
             var b = start.Clone(); b.ZobristHash = engine.ComputeZobristHash(b, PlayerColor.Red); engine.Board = b; engine.AIPlayerColor = PlayerColor.Red;
             var expected = engine.GetBestMove(PlayerColor.Red);
             var got = viaPlayer.Choose(start, PlayerColor.Red);

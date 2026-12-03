@@ -1,5 +1,7 @@
 using System;
 using Attax.Core;
+using Attax.Play;
+using static Attax.Core.AtaxxAIEngine;
 
 namespace Attax.Core.Tests {
     internal static class TestBoards {
@@ -25,22 +27,23 @@ namespace Attax.Core.Tests {
         }
 
         public static AtaxxAIEngine NewEngine(int depth = 3, long? maxNodes = null, bool training = true, bool parallel = false) {
-            var cfg = new AtaxxAIEngine.AIEngineConfig { DisableRandomRootTies = true,
-                AiDepth = depth,
+            var cfg = FixedConfig(depth, new AIEngineConfig { DisableRandomRootTies = true,
                 TrainingMode = training,
                 DisableParallelRootSearch = !parallel,
-                DisableQuiescenceSearch = true,
                 Seed = 1
-            };
+            });
             return new AtaxxAIEngine(Prm.Base(), cfg) { MaxNodes = maxNodes };
         }
 
         public static AtaxxAIEngine NewEngineWith(EngineParams p, int depth = 3, bool training = true) {
-            var cfg = new AtaxxAIEngine.AIEngineConfig { DisableRandomRootTies = true,
-                AiDepth = depth, TrainingMode = training, DisableParallelRootSearch = true, DisableQuiescenceSearch = true, Seed = 1
-            };
+            var cfg = FixedConfig(depth, new AIEngineConfig { DisableRandomRootTies = true,
+                TrainingMode = training, DisableParallelRootSearch = true, Seed = 1
+            });
             return new AtaxxAIEngine(p, cfg);
         }
+
+        internal static AIEngineConfig FixedConfig(int depth, AIEngineConfig config) =>
+            AiTierResolver.Resolve(AiTierFile.LoadBase(), depth: depth, qdepth: 0, maxDepth: 12).ToEngineConfig(config);
 
         public static void SetBoard(AtaxxAIEngine e, BitboardState b, PlayerColor side) {
             e.Board = b;

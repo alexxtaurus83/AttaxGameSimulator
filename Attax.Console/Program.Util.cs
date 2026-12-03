@@ -70,9 +70,7 @@ namespace Attax.Console {
             int games = opts.Games, seed = opts.Seed, maxMoves = opts.Moves;
             bool strict = opts.Strict;
             var rng = new Random(seed); // NOSONAR
-            var engine = new AtaxxAIEngine(EngineParamsFile.LoadBase(), new AtaxxAIEngine.AIEngineConfig {
-                UseTimeManagement = false, AiDepth = 1, TrainingMode = false, DisableParallelRootSearch = true
-            });   // hashing and move generation only
+            var engine = LocalGameRunner.NewReferee();   // hashing and move generation only
 
             int mismatches = 0, positionsChecked = 0;
             void Check(string kind, int g, int ply, PlayerColor side, BitboardState board, ulong expected) {

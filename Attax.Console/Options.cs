@@ -17,8 +17,8 @@ namespace Attax.Console {
         [Option("out", Required = true, HelpText = "Output .bin path (v3).")]
         public string Out { get; set; } = "";
 
-        [Option("red", Default = "classic:depth=3", HelpText = "Red player spec, e.g. classic:depth=3 | value:model=m.onnx,depth=2 | policy:model=m.onnx,temp=1 | random. Note: nodes=N below the cost of the target depth makes most moves fall back to depth 1 unless id=true.")]
-        public string Red { get; set; } = "classic:depth=3";
+        [Option("red", Default = "classic", HelpText = "Red player spec: classic (Reasoning), classic:tier=lite, value:model=m.onnx, policy:model=m.onnx or random. Search overrides: depth=, qstart= (pass or all), qdepth= (0 disables follow-up). Small nodes= budgets may fall back to depth 1 unless id=true.")]
+        public string Red { get; set; } = "classic";
 
         [Option("blue", HelpText = "Blue player spec (default: same as --red).")]
         public string? Blue { get; set; }
@@ -82,7 +82,7 @@ namespace Attax.Console {
 
     [Verb("arena", HelpText = "Paired-opening match between two player specs, swapping colours.")]
     internal sealed class ArenaOptions {
-        [Option("p1", Required = true, HelpText = "Player 1 spec.")]
+        [Option("p1", Required = true, HelpText = "Player 1 spec, e.g. classic:tier=core. Search overrides: depth=, qstart=, qdepth=.")]
         public string P1 { get; set; } = "";
         [Option("p2", Required = true, HelpText = "Player 2 spec.")]
         public string P2 { get; set; } = "";
@@ -164,8 +164,8 @@ namespace Attax.Console {
         public string Boards { get; set; } = "all";
         [Option("games", Default = 40, HelpText = "Games (openings when --swap-colors true: 2 * games are played).")]
         public int Games { get; set; } = 40;
-        [Option("red", Default = "classic:depth=3,quiescence=true", HelpText = "Red player spec.")]
-        public string Red { get; set; } = "classic:depth=3,quiescence=true";
+        [Option("red", Default = "classic", HelpText = "Red player spec. Classic supports tier=lite/core/reasoning and depth=, qstart=, qdepth= overrides.")]
+        public string Red { get; set; } = "classic";
         [Option("blue", HelpText = "Blue player spec (default: same as --red).")]
         public string? Blue { get; set; }
         [Option("swap-colors", HelpText = "Play every opening twice with the colours swapped (true or false, default false).")]

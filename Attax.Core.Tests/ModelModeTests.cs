@@ -141,10 +141,10 @@ namespace Attax.Core.Tests {
         [Fact]
         public void ValueSearch_PlaysOnlyLegalMoves_ThroughAWholeGame() {
             var model = new FakeModel();
-            var cfg = new AIEngineConfig {
-                AiDepth = 2, TrainingMode = true, DisableParallelRootSearch = true, DisableQuiescenceSearch = true, Seed = 3,
+            var cfg = TestBoards.FixedConfig(2, new AIEngineConfig {
+                TrainingMode = true, DisableParallelRootSearch = true, Seed = 3,
                 RootBonusScale = 0f, ThrowOnSearchError = true
-            };
+            });
             var red = new AtaxxAIEngine(Prm.Base(), cfg, new ModelValueEvaluator(model)) { MaxNodes = 3000 };
             var blue = new AtaxxAIEngine(Prm.Base(), cfg, new ModelValueEvaluator(model)) { MaxNodes = 3000 };
             var board = Start.Clone();
@@ -170,7 +170,7 @@ namespace Attax.Core.Tests {
 
         [Fact]
         public void SearchError_IsSwallowedByDefault_AndRethrownWhenRequested() {
-            var cfg = new AIEngineConfig { AiDepth = 2, TrainingMode = true, DisableParallelRootSearch = true, Seed = 1 };
+            var cfg = TestBoards.FixedConfig(2, new AIEngineConfig { TrainingMode = true, DisableParallelRootSearch = true, Seed = 1 });
             var lenient = new AtaxxAIEngine(Prm.Base(), cfg, new ModelValueEvaluator(new ThrowingModel())) { MaxNodes = 2000 };
             TestBoards.SetBoard(lenient, Start.Clone(), PlayerColor.Red);
             lenient.AIPlayerColor = PlayerColor.Red;
@@ -205,7 +205,7 @@ namespace Attax.Core.Tests {
         [Fact]
         public void RootBonusScale_ZeroRemovesBonus_AndValidation() {
             Func<float?, AtaxxAIEngine> make = scale => {
-                var cfg = new AIEngineConfig { AiDepth = 2, TrainingMode = true, DisableParallelRootSearch = true, DisableQuiescenceSearch = true, Seed = 1, RootBonusScale = scale };
+                var cfg = TestBoards.FixedConfig(2, new AIEngineConfig { TrainingMode = true, DisableParallelRootSearch = true, Seed = 1, RootBonusScale = scale });
                 var e = new AtaxxAIEngine(Prm.Base(), cfg) { CollectRootScores = true };
                 TestBoards.SetBoard(e, Start.Clone(), PlayerColor.Red);
                 e.AIPlayerColor = PlayerColor.Red;
@@ -218,9 +218,9 @@ namespace Attax.Core.Tests {
             Assert.Contains(legacy, s => s.Bonus != 0);
             Assert.Equal(legacy.Select(s => (s.Move, s.Final)), one.Select(s => (s.Move, s.Final)));
             Assert.Throws<ArgumentException>(() => make(-1f));
-            var badTemp = new AIEngineConfig { SelectionTemperatureUnit = 0f };
+            var badTemp = TestBoards.FixedConfig(3, new AIEngineConfig { SelectionTemperatureUnit = 0f });
             Assert.Throws<ArgumentException>(() => new AtaxxAIEngine(Prm.Base(), badTemp));
-            var badWin = new AIEngineConfig { AspirationWindow = 0 };
+            var badWin = TestBoards.FixedConfig(3, new AIEngineConfig { AspirationWindow = 0 });
             Assert.Throws<ArgumentException>(() => new AtaxxAIEngine(Prm.Base(), badWin));
         }
 
@@ -232,7 +232,7 @@ namespace Attax.Core.Tests {
             var b = TestBoards.Parse(
                 ".RRBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB", "BBBBBBB");
             var model = new FakeModel { Value = (bd, s) => s == PlayerColor.Blue ? -1f : 1f }; // every child looks great for Red
-            var cfg = new AIEngineConfig { AiDepth = 1, TrainingMode = true, DisableParallelRootSearch = true, DisableQuiescenceSearch = true, Seed = 1, RootBonusScale = 0f };
+            var cfg = TestBoards.FixedConfig(1, new AIEngineConfig { TrainingMode = true, DisableParallelRootSearch = true, Seed = 1, RootBonusScale = 0f });
             var e = new AtaxxAIEngine(Prm.Base(), cfg, new ModelValueEvaluator(model)) { CollectRootScores = true };
             TestBoards.SetBoard(e, b.Clone(), PlayerColor.Red);
             e.AIPlayerColor = PlayerColor.Red;

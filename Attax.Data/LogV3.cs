@@ -97,8 +97,8 @@ namespace Attax.Data {
             /// Bit 1 (TeacherFlagQuiescence): capture-only quiescence was on. Bit 2 (TeacherFlagRandomTies): the teacher broke ties between equally scored
             /// root moves at random (0 = it took the first, so a re-search reproduces the label). 0 = training mode, first-move ties.</summary>
             public byte Flags;
-            /// <summary>First 8 bytes (little-endian) of the SHA-256 of the teacher model file, or, for a heuristic teacher, of its
-            /// engine-parameter JSON; 0 = heuristic with the built-in default parameters.</summary>
+            /// <summary>Fingerprint of the teacher model file or effective heuristic parameters. For new records with quiescence on,
+            /// the fingerprint also includes the capture search settings.</summary>
             public ulong ModelHash;
         }
 

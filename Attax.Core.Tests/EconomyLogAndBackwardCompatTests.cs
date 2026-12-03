@@ -80,7 +80,7 @@ namespace Attax.Core.Tests {
             Directory.CreateDirectory(dir);
             try {
                 string log = Path.Combine(dir, "e.jsonl");
-                var r = RunConsole("economy-sim", "--boards", "default", "--games", "1", "--red", "classic:depth=1,quiescence=false", "--abilities", "true", "--opening-plies", "4", "--parallel", "1", "--out", log);
+                var r = RunConsole("economy-sim", "--boards", "default", "--games", "1", "--red", "classic:depth=1,qdepth=0", "--abilities", "true", "--opening-plies", "4", "--parallel", "1", "--out", log);
                 Assert.True(r.exit == 0, r.output);
                 Assert.Contains("SUMMARY games=1", r.output);
                 Assert.False(File.Exists(log + ".tmp"));

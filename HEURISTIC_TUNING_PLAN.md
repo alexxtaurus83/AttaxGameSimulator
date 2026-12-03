@@ -162,7 +162,7 @@ Rule: continue only if the first two are exactly 50.0%.
 
 ### Phase 2: the midgame family, screening (about 4-6 hours)
 For each priority-1 parameter in each direction, and one joint move of the mobility family:
-* `arena --p1 "classic:depth=3,quiescence=false,<change>" --p2 "classic:depth=3,quiescence=false" --blocked 0,6 --pairs 600 --sprt 0,20 --minPairs 60 --seed S`
+* `arena --p1 "classic:depth=3,qdepth=0,<change>" --p2 "classic:depth=3,qdepth=0" --blocked 0,6 --pairs 600 --sprt 0,20 --minPairs 60 --seed S`
 * A new seed per candidate. About 12 candidates, each about 300-600 pairs, about 1-2 s per pair at this setting: **about 4-6 hours.** Stop early if the first six all say
   "no difference" (that is the likely outcome).
 * A candidate is **promising** if the SPRT accepts "+20 Elo" (H1) or the score is above 53% after 600 pairs; **dead** if H0 is accepted.
@@ -172,7 +172,7 @@ Each promising candidate against the current baseline at **the shipped setting**
 (5.4 s/pair = 1.2 hours worst case each). Accept only if the SPRT accepts H1 or the interval's lower end is above 50%.
 
 ### Phase 4: final check (about 2 hours)
-The accepted set against the original at the shipped setting, 800 pairs, plus against `classic:depth=2,p.search.quiescenceMinRootDepth=2` (does the margin hold against a different
+The accepted set against the original at the shipped setting, 800 pairs, plus against `classic:depth=2,qstart=2` (does the margin hold against a different
 opponent?), and nodes per second and ms per move equal within 3%. Ship only if all hold; otherwise keep the defaults.
 
 ### Total, honestly

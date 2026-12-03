@@ -110,28 +110,32 @@ namespace Attax.Console {
             return BitConverter.ToUInt64(sha.ComputeHash(fs), 0);
         }
 
-        internal static LogV3.TeacherConfig MakeTeacherConfig(byte id, PlayerSpec t) => new LogV3.TeacherConfig {
-            Id = id,
-            Kind = t.Kind == PlayerKind.Value ? LogV3.TeacherKind.ModelValueSearch : LogV3.TeacherKind.HeuristicSearch,
-            Depth = (byte)t.Depth,
-            NodeBudget = t.Nodes,
-            RootBonusScale = t.EffectiveBonus,
-            // Self-play and relabel run teachers with defaultTrain: true. Training mode and normal mode give different labels, so the log says which.
-            Flags = TeacherModeFlags(t),
-            // Model teachers: hash of the model file. Heuristic teachers: hash of their engine parameters (0 = the built-in defaults),
-            // so a relabeled log records which parameter set produced each label.
-            ModelHash = t.UsesModel ? ModelHash(t.ModelPath) : EngineParamsFile.FingerprintUInt64(t.ResolveParams()),   // teachers are search players, so params exist
-        };
-
-        internal static byte TeacherModeFlags(PlayerSpec t) {
-            if (!t.IsSearch) return 0;
-            var (train, q) = PlayerFactory.EffectiveMode(t, defaultTrain: true);
-            return (byte)((train ? 0 : LogV3.TeacherFlagNormalMode) | (q ? LogV3.TeacherFlagQuiescence : 0)
-                          | (PlayerFactory.EffectiveRandomTies(t) ? LogV3.TeacherFlagRandomTies : 0));
+        internal static LogV3.TeacherConfig MakeTeacherConfig(byte id, PlayerSpec t) {
+            var settings = t.ResolveSearchSettings();
+            var (train, quiescence) = PlayerFactory.EffectiveMode(t, defaultTrain: true);
+            ulong hash = t.UsesModel ? ModelHash(t.ModelPath) : EngineParamsFile.FingerprintUInt64(t.ResolveParams());
+            if (quiescence) {
+                // Keep the record layout and distinguish teachers that differ only in their capture search.
+                Span<byte> identity = stackalloc byte[16];
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(identity, hash);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(identity[8..], settings.Quiescence.StartDepth ?? 0);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(identity[12..], settings.Quiescence.Depth);
+                hash = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(SHA256.HashData(identity));
+            }
+            return new LogV3.TeacherConfig {
+                Id = id,
+                Kind = t.Kind == PlayerKind.Value ? LogV3.TeacherKind.ModelValueSearch : LogV3.TeacherKind.HeuristicSearch,
+                Depth = (byte)settings.SearchDepth,
+                NodeBudget = t.Nodes,
+                RootBonusScale = t.EffectiveBonus,
+                Flags = (byte)((train ? 0 : LogV3.TeacherFlagNormalMode) | (quiescence ? LogV3.TeacherFlagQuiescence : 0)
+                              | (PlayerFactory.EffectiveRandomTies(t) ? LogV3.TeacherFlagRandomTies : 0)),
+                ModelHash = hash,
+            };
         }
 
         /// <param name="randomTies">The teacher's tie-break. false (the default of the --teacherRandomTies option) makes the teacher pick the FIRST of several equally scored root
-        /// moves, a consistent rule for the model to learn that a re-search reproduces; true keeps whatever engine-params.json says. An explicit
+        /// moves, a consistent rule for the model to learn that a re-search reproduces; true keeps the default random ties. An explicit
         /// ties=... in the teacher spec always wins over the option.</param>
         internal static PlayerSpec ParseTeacher(string text, bool randomTies = false) {
             var spec = PlayerSpec.Parse(text);

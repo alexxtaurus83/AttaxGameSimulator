@@ -11,7 +11,7 @@ namespace Attax.Core.Tests {
     public class RulesGameRunnerTests {
         private static EconomyContext Context() => EconomyContext.Load(null, null);
 
-        private static RulesGameResult Play(string boardId, int seed, bool abilities, int samples = 0, string spec = "classic:depth=2,quiescence=false") {
+        private static RulesGameResult Play(string boardId, int seed, bool abilities, int samples = 0, string spec = "classic:depth=2,qdepth=0") {
             var ctx = Context();
             var board = StartBoard.CreateFromShape(boardId, seed);
             using var red = PlayerFactory.Create(PlayerSpec.Parse(spec), null!, seed + 1, defaultTrain: false);
@@ -120,7 +120,7 @@ namespace Attax.Core.Tests {
         public void EconomyLog_RoundTripsAndWritesAtomically() {
             var ctx = Context();
             var settings = new EconomySimSettings {
-                Boards = new[] { "default", "story-02" }, Games = 2, Red = "classic:depth=1,quiescence=false", Blue = "classic:depth=1,quiescence=false",
+                Boards = new[] { "default", "story-02" }, Games = 2, Red = "classic:depth=1,qdepth=0", Blue = "classic:depth=1,qdepth=0",
                 Abilities = true, SampleValues = 1, Parallel = 1, Tag = "t", Context = ctx, Seed = 9
             };
             var records = EconomySim.Run(settings);
@@ -149,7 +149,7 @@ namespace Attax.Core.Tests {
         public void IdenticalSeed_GivesIdenticalLogHash() {
             var ctx = Context();
             EconomySimSettings Make() => new EconomySimSettings {
-                Boards = new[] { "default", "story-04" }, Games = 2, Red = "classic:depth=1,quiescence=false", Blue = "classic:depth=1,quiescence=false",
+                Boards = new[] { "default", "story-04" }, Games = 2, Red = "classic:depth=1,qdepth=0", Blue = "classic:depth=1,qdepth=0",
                 Abilities = true, SampleValues = 1, Parallel = 2, Tag = "t", Context = ctx, Seed = 77
             };
             Assert.Equal(EconomySim.DeterministicHash(EconomySim.Run(Make())), EconomySim.DeterministicHash(EconomySim.Run(Make())));
@@ -159,7 +159,7 @@ namespace Attax.Core.Tests {
         public void SwapColors_PlaysEachOpeningTwiceWithSwappedPlayers() {
             var ctx = Context();
             var records = EconomySim.Run(new EconomySimSettings {
-                Boards = new[] { "default" }, Games = 2, Red = "classic:depth=1,quiescence=false", Blue = "classic:depth=2,quiescence=false",
+                Boards = new[] { "default" }, Games = 2, Red = "classic:depth=1,qdepth=0", Blue = "classic:depth=2,qdepth=0",
                 SwapColors = true, Abilities = false, OpeningPlies = 2, Parallel = 1, Context = ctx, Seed = 4
             });
             Assert.Equal(4, records.Count);
@@ -189,16 +189,16 @@ namespace Attax.Core.Tests {
                 BluePieces = 1UL << 8,
                 BlockedSquares = BitboardState.BoardMask & ~((1UL << 0) | (1UL << 8) | (1UL << 1))
             };
-            using var r1 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,quiescence=false"), null!, 1, defaultTrain: false);
-            using var b1 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,quiescence=false"), null!, 2, defaultTrain: false);
+            using var r1 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,qdepth=0"), null!, 1, defaultTrain: false);
+            using var b1 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,qdepth=0"), null!, 2, defaultTrain: false);
             var shortRes = RulesGameRunner.Run(tinyBoard, r1, b1, new RulesGameOptions {
                 Rules = ctx.Rules, Ai = ctx.Ai, Abilities = true, MaxActions = 20, SampleValues = 10, Seed = 5
             });
             Assert.Empty(shortRes.Values);
 
             var board = StartBoard.CreateFromShape("story-02", 9);
-            using var r2 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,quiescence=false"), null!, 3, defaultTrain: false);
-            using var b2 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,quiescence=false"), null!, 4, defaultTrain: false);
+            using var r2 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,qdepth=0"), null!, 3, defaultTrain: false);
+            using var b2 = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=1,qdepth=0"), null!, 4, defaultTrain: false);
             var res = RulesGameRunner.Run(board, r2, b2, new RulesGameOptions {
                 Rules = ctx.Rules, Ai = ctx.Ai, Abilities = true, MaxActions = 200, SampleValues = 20, Seed = 42
             });

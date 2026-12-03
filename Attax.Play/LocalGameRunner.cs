@@ -48,7 +48,9 @@ namespace Attax.Agents {
             return end;
         }
 
-        public static AtaxxAIEngine NewReferee() => new AtaxxAIEngine(EngineParamsFile.LoadBase());   // rules only (the search is never called); built like every engine
+        // Rules only; search is never called.
+        public static AtaxxAIEngine NewReferee() => new AtaxxAIEngine(EngineParamsFile.LoadBase(),
+            AiTierResolver.Resolve(AiTierFile.LoadBase()).ToEngineConfig());
 
         public static MoveDecision RandomDecision(AtaxxAIEngine referee, BitboardState board, PlayerColor side, Random rng)
             => RandomPlayer.ChooseRandom(board, side, rng);

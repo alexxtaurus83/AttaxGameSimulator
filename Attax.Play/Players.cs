@@ -20,9 +20,7 @@ namespace Attax.Play {
                     return new PolicyPlayer(spec, RequireModel(spec, models), seed);
                 case PlayerKind.Value: {
                     var eval = new ModelValueEvaluator(RequireModel(spec, models));
-                    // Model search is always train-style (no null-move pruning / quiescence) unless asked otherwise:
-                    // both assume heuristic score behaviour, not a learned value.
-                    return new SearchPlayer(spec, eval, seed, spec.Train ?? true, true, spec.ResolveParams(), collectScore);
+                    return new SearchPlayer(spec, eval, seed, defaultTrain, collectScore);
                 }
                 default:
                     throw new ArgumentOutOfRangeException(nameof(spec));

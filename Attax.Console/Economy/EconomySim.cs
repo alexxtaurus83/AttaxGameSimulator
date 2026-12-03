@@ -8,8 +8,8 @@ namespace Attax.Console.Economy {
     internal sealed class EconomySimSettings {
         public IReadOnlyList<string> Boards = Array.Empty<string>();
         public int Games = 40;
-        public string Red = "classic:depth=3,quiescence=true";
-        public string Blue = "classic:depth=3,quiescence=true";
+        public string Red = "classic";
+        public string Blue = "classic";
         public bool SwapColors;
         public bool Abilities = true;
         public int SampleValues;

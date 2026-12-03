@@ -19,6 +19,7 @@
   <ItemGroup>
     <!-- The one source of the engine parameter values lives in AttaxShared; the console reads the copy next to the exe. -->
     <Content Include="$(AttaxSharedRepoPath)\src\Attax.Core\engine-params.json" Link="engine-params.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(AttaxSharedRepoPath)\src\Attax.Core\ai-difficulty.json" Link="ai-difficulty.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

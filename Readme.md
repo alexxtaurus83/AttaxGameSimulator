@@ -89,7 +89,7 @@ Mode 2 is about 10x slower per move (a model call per search node), so use fewer
 `kind[:key=value,…]`, used by `--red`, `--blue`, `--teacher`, `--p1`, `--p2`.
 
 ```
-classic:depth=3,nodes=3000            heuristic negamax
+classic:tier=core,nodes=3000          heuristic negamax
 value:model=m.onnx,depth=2            negamax on the value head
 policy:model=m.onnx,temp=1,topk=4     direct policy (no search)
 random
@@ -98,18 +98,20 @@ random
 | Key | Applies to | Meaning |
 | --- | --- | --- |
 | `model` | value, policy | ONNX path (required) |
-| `depth` | classic, value | 1..12, default 3 |
+| `tier` | classic | `lite`, `core`, or `reasoning` (default). Sets search depth, quiescence, heuristic features, and move selection |
+| `depth` | classic, value | explicit depth 1..12; otherwise use the profile's depth (Reasoning for value players) |
 | `nodes` | classic, value | per-move node budget, 0 = unlimited |
 | `time` | classic, value | per-move time limit in ms (iterative deepening up to depth+4) |
 | `bonus` | classic, value | root-bonus scale. classic default 1 (legacy heuristic bonuses), value default 0 |
-| `temp`, `topk` | all but random | sampling. Units: classic = engine units, value = value units (1.0 = a full win/loss swing), policy = logit units |
+| `temp`, `topk` | all but random | legacy sampling, incompatible with active tier selection. Units: classic = engine units, value = value units (1.0 = a full win/loss swing), policy = logit units |
 | `train`, `id` | classic, value | engine training mode; iterative deepening in training mode |
-| `quiescence` | classic, value | capture-only leaf extension. Default **on** in the arena (what the game ships), irrelevant in self-play (training mode never uses it) |
+| `qstart` | classic, value | first pass with capture follow-up: a positive depth (clamped to the target) or `all` |
+| `qdepth` | classic, value | extra capture-only plies (0..6); `0` disables follow-up. Value players default to `0` unless either quiescence override is given. Training mode never uses it |
 | `cores` | classic, value, policy | root search parallelism (classic, value) or model intra-op threads (policy), 1..64. Default absent = serial root search |
 | `params` | classic, value | path of an engine-parameter JSON file (see "Engine parameters") |
 | `p.<group>.<name>` | classic, value | one parameter override on top of the file, e.g. `p.root.riskPoints=1.2`, `p.eval.centerControlTable.24=4`. Names and syntax are checked when the spec is parsed |
 
-Unknown, duplicated or misplaced keys are errors, never ignored. A teacher must be a search player (classic or value) and always labels greedily.
+Unknown, duplicated or misplaced keys are errors, never ignored. A teacher must be a search player (classic or value) and always labels greedily, even for tiers that otherwise sample moves.
 
 ## Commands
 
@@ -214,7 +216,7 @@ Headless `UserSimulator` bots (now hosted in `..\merge-conflict-server\tools\Use
 `economy-sim` plays rules-engine games and writes one JSONL record per game, separate from `ATLG` training logs. It reads `game-rules.json` and `ai-ability-config.json` copied alongside the executable at build/publish time. For A/B runs, pass `--rules` and/or `--ai-config` to read alternate files; use the same seed and game settings and a separate output path for each run. It does not change prices or configs.
 
 ```powershell
-dotnet run --project Attax.Console -c Release -- economy-sim --boards default --games 1 --red classic:depth=1,quiescence=false --opening-plies 4 --parallel 1 --out "$env:TEMP\attax-economy.jsonl"
+dotnet run --project Attax.Console -c Release -- economy-sim --boards default --games 1 --red classic:depth=1,qdepth=0 --opening-plies 4 --parallel 1 --out "$env:TEMP\attax-economy.jsonl"
 ```
 
 Pass explicit `true` or `false` for `--abilities` (default `true`) and `--swap-colors` (default `false`). Use `economy-sim --help` for all options. The JSONL still records config fingerprints and a build ID, but source revisions are no longer stamped.
@@ -280,7 +282,7 @@ New constructor: `AtaxxAIEngine(EngineParams engineParams, AIEngineConfig config
 - Every Unity site that creates an engine changes (about 15, none updated), as does the one that reads `attax.config.json` (replace with the constant `"value"`).
 - Different parameter sets (for example for different play styles) are just different `EngineParams` objects.
 
-A relabel/self-play teacher records the hash of its parameters in the log's teacher record (`modelHash`), so a log says which parameter set produced its labels. See `HEURISTIC_TUNING_PLAN.md` for how to tune.
+A relabel/self-play teacher records a fingerprint in `modelHash`: the effective heuristic parameters or model file, with the capture-search settings included when quiescence is on. The teacher record layout is unchanged. See `HEURISTIC_TUNING_PLAN.md` for how to tune.
 
 ### Tie-break at the root (engine default, not a parameter)
 
@@ -296,7 +298,7 @@ When several root moves share the best search score, the engine plays **one of t
 - **Default (false): the teacher takes the first of the tied best moves** (it adds `ties=false` to the teacher spec unless the spec already says `ties=...`). This is a consistent rule for the policy head to learn (random picks give the model conflicting labels for the same kind of position), and a fresh search reproduces the label. The teacher record in the log has a flag bit for it (bit 2 of the teacher flags: 1 = random ties), so a log tells the two kinds of label apart.
 - **The mover** (the engine that plays the games in self-play) keeps the engine default (random ties), which makes the games more varied.
 - A mover's own move is reused as a free teacher label only if mover and teacher have the same search settings including the tie rule. With the default teacher (first tied move) and a mover on random ties the specs differ, so labels are searched fresh (a little slower for same-depth teachers); `ties=false` on the mover restores the reuse.
-- **Arena:** both players use the engine default (random ties), i.e. the engine as the game plays it. Same seed gives the same games. Use `ties=false` for a deterministic opponent.
+- **Arena:** `classic` uses the shipped Reasoning path with random ties; `ties=false` selects the first tied move on that path. Active tier selection has its own seeded sampling instead of engine tie-breaking.
 - **Expected effect on model quality:** none on the value head; for the policy it is neutral to slightly positive for a fixed teacher rule against random tie labels. This is reasoning from how the labels are made, not a measurement.
 
 For the C# tests, goldens and "same position, same move" tests set `DisableRandomRootTies = true` on their engine config (helper `Prm.Det`); the tie-break tests cover the random behaviour.
@@ -305,9 +307,15 @@ For the C# tests, goldens and "same position, same move" tests set `DisableRando
 
 `selfplay` and `arena` accept `--blocked N` or `--blocked min,max` (the game uses 0 to 6, so `0,6` matches it). Blocks are placed exactly as the game places them (`GenerateRandomBlockedCellPositions`), both games of an arena pair get the same blocks, and `selfplay` stores the blocked squares in the log, so the trainer sees them (the board encoding already has a blocked plane). The default is `0,0` (none), which leaves every existing seed producing the same games as before. The `overnight-pipeline.cmd` run did **not** use blocks: its models never saw a blocked cell.
 
-### Arena engine settings (changed)
+### Arena engine settings
 
-`classic:` players in the **arena** now run what the game ships by default: normal engine mode (null-move pruning on) with the capture-only quiescence extension on at depth 3 and above. Earlier arena runs used the same normal mode but with quiescence forced off. Use `quiescence=false` to reproduce the old arena behaviour. Self-play uses training mode as before, where quiescence is never used, so generated data is unchanged. Search results at depth 3 and below with quiescence off are bit-identical to before.
+`classic` means Reasoning. In the arena it runs in normal mode (null-move pruning on), at depth 3 with two extra capture plies starting on pass 3. `classic:depth=2` keeps the Reasoning profile and starts capture follow-up on pass 2 because the start is clamped to the target. Use `classic:depth=2,qdepth=0` for a capture-free benchmark. Self-play defaults to training mode, which disables quiescence. `classic:depth=4,train=false` still works as a diagnostic teacher.
+
+Tier settings come from `ai-difficulty.json` beside the console executable (`ATTAX_AI_TIERS` can point to a different file). The arena header reports each player's resolved settings and the base seed. To compare the two lower tiers:
+
+```powershell
+dotnet run --project Attax.Console -c Release -- arena --p1 "classic:tier=core" --p2 "classic:tier=lite" --pairs 1 --seed 7
+```
 
 ## Classic behaviour is pinned
 

@@ -63,7 +63,7 @@ rem Last generation to build (0..3). 3 = everything.
 if not defined LAST_GEN set "LAST_GEN=3"
 
 set "CON=Attax.Console\bin\Release\net9.0\publish\Attax.Console.exe"
-rem The teacher. train=false = the shipped engine mode (null-move pruning on + quiescence). Depth 4 here; override with: set TEACHER=classic:depth=3,train=false
+rem The teacher uses Reasoning in normal mode (null-move pruning on + quiescence). Depth 4 here; for the shipped depth use: set TEACHER=classic:train=false
 rem Tie-break: the ENGINE default is to play one of several equally scored root moves at random (it is not an engine parameter). The console option
 rem --teacherRandomTies defaults to false, so every TEACHER label takes the FIRST of the tied best moves (spec key ties=false: consistent policy labels, and a re-search
 rem reproduces them), while the cheap gen0 mover and the arena opponent keep the random tie-break (more varied games; the arena tests the engine as the game plays it).
@@ -98,7 +98,7 @@ rem (phase-aware sampling: 20 percent opening, 60 percent midgame, 20 percent la
 rem but costs several times more per game (depth 3 measured 9.5 h per 20000 games against 2.7 h), for fewer, correlated positions.
 if exist "%RUNDIR%\gen0.bin" goto :gen0_done
 call :stamp "STEP 1  gen0 data: %G0_GAMES% games (depth 3 training-mode mover, blocks %BLOCKED%), 16 positions/game labelled by %TEACHER% (estimate 6.6-9.3 h for 20000)"
-"%CON%" selfplay --games %G0_GAMES% --seed 1100 --generation 0 --blocked %BLOCKED% --out "%RUNDIR%\gen0.tmp" --red classic:depth=3,train=true --teacher %TEACHER% --samples 16 --symmetry none --epsilonStart 0.25 --epsilonMid 0.10 --epsilonLate 0.02 --epsilonPly1 10 --epsilonPly2 25 >> "%LOG%" 2>&1
+"%CON%" selfplay --games %G0_GAMES% --seed 1100 --generation 0 --blocked %BLOCKED% --out "%RUNDIR%\gen0.tmp" --red classic:train=true --teacher %TEACHER% --samples 16 --symmetry none --epsilonStart 0.25 --epsilonMid 0.10 --epsilonLate 0.02 --epsilonPly1 10 --epsilonPly2 25 >> "%LOG%" 2>&1
 if errorlevel 1 goto :fail
 "%CON%" validate-log --path "%RUNDIR%\gen0.tmp" >> "%LOG%" 2>&1
 if errorlevel 1 goto :fail
@@ -213,8 +213,8 @@ if errorlevel 1 ( type "%RUNDIR%\verify_%~1.tmp" >> "%LOG%" & exit /b 1 )
 move /y "%RUNDIR%\verify_%~1.tmp" "%RUNDIR%\verify_%~1.txt" >nul
 type "%RUNDIR%\verify_%~1.txt" >> "%LOG%"
 :eval_arena
-rem classic:depth=3 in the arena is the SHIPPED engine (normal mode, quiescence on). The model plays by policy alone (one forward pass per move, no search).
-call :arena %~1_vs_shipped_d3 "policy:model=%~2" "classic:depth=3" %PAIRS%
+rem classic in the arena is shipped Reasoning (normal mode, quiescence on). The model plays by policy alone (one forward pass per move, no search).
+call :arena %~1_vs_shipped_d3 "policy:model=%~2" "classic" %PAIRS%
 exit /b %errorlevel%
 
 :arena

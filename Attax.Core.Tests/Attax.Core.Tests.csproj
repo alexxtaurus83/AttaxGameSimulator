@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Content Include="$(AttaxSharedRepoPath)\src\Attax.Core\engine-params.json" Link="engine-params.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(AttaxSharedRepoPath)\src\Attax.Core\ai-difficulty.json" Link="ai-difficulty.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

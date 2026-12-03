@@ -13,7 +13,8 @@ namespace Attax.Core.Tests {
         public void Parses_AllKinds_WithDefaults() {
             var c = PlayerSpec.Parse("classic");
             Assert.Equal(PlayerKind.Classic, c.Kind);
-            Assert.Equal(3, c.Depth);
+            Assert.Null(c.Depth);
+            Assert.Equal(3, c.ResolveSearchSettings().SearchDepth);
             Assert.Equal(1f, c.EffectiveBonus);
             Assert.False(c.UsesModel);
 
@@ -199,15 +200,31 @@ namespace Attax.Core.Tests {
             Assert.Throws<FormatException>(() => PlayerSpec.Parse("classic:ties=maybe"));
         }
         [Theory]
-        [InlineData("classic:depth=3", true, true, false)]                       // self-play default: training mode, no quiescence
-        [InlineData("classic:depth=3", false, false, true)]                      // arena default: the shipped engine
-        [InlineData("classic:depth=3,train=false", true, false, true)]           // explicit shipped engine inside self-play / relabel
-        [InlineData("classic:depth=3,train=false,quiescence=false", true, false, false)]
-        [InlineData("classic:depth=3,train=true", false, true, false)]
-        [InlineData("value:model=x", false, true, false)]                        // model search is always training-style unless asked
-        public void EffectiveMode_ReportsWhatTheEngineReallyRuns(string text, bool defaultTrain, bool expectTrain, bool expectQuiescence) {
-            var (train, q) = PlayerFactory.EffectiveMode(PlayerSpec.Parse(text), defaultTrain);
+        [InlineData("classic", true, true, false, 3, 3, 2)]
+        [InlineData("classic", false, false, true, 3, 3, 2)]
+        [InlineData("classic:depth=4,train=false", true, false, true, 4, 3, 2)]
+        [InlineData("classic:depth=2,qdepth=0", false, false, false, 2, 3, 0)]
+        [InlineData("classic:train=true", false, true, false, 3, 3, 2)]
+        [InlineData("value:model=x,train=false", false, false, false, 3, 3, 0)]
+        [InlineData("value:model=x", false, true, false, 3, 3, 0)]
+        public void EffectiveMode_ReportsWhatTheEngineReallyRuns(string text, bool defaultTrain, bool expectTrain, bool expectQuiescence,
+                                                               int depth, int qStart, int qDepth) {
+            var spec = PlayerSpec.Parse(text);
+            var (train, q) = PlayerFactory.EffectiveMode(spec, defaultTrain);
             Assert.Equal(expectTrain, train); Assert.Equal(expectQuiescence, q);
+            var settings = spec.ResolveSearchSettings();
+            Assert.Equal((AiTier.Reasoning, depth, (int?)qStart, qDepth), (settings.Tier, settings.SearchDepth, settings.Quiescence.StartDepth, settings.Quiescence.Depth));
+        }
+
+        [Fact]
+        public void TeacherMetadataIdentifiesDistinctQuiescenceSettings() {
+            var implicitQ = Attax.Console.Program.MakeTeacherConfig(1, Attax.Console.Program.ParseTeacher("classic:depth=4,train=false"));
+            var explicitQ = Attax.Console.Program.MakeTeacherConfig(1, Attax.Console.Program.ParseTeacher("classic:tier=reasoning,depth=4,qstart=3,qdepth=2,train=false"));
+            var changed = Attax.Console.Program.MakeTeacherConfig(1, Attax.Console.Program.ParseTeacher("classic:depth=4,qstart=all,qdepth=2,train=false"));
+            Assert.Equal(4, implicitQ.Depth);
+            Assert.Equal(implicitQ.Flags, changed.Flags);
+            Assert.Equal(implicitQ.ModelHash, explicitQ.ModelHash);
+            Assert.NotEqual(implicitQ.ModelHash, changed.ModelHash);
         }
 
         [Fact]
@@ -231,7 +248,7 @@ namespace Attax.Core.Tests {
         [Fact]
         public void ClassicPlayer_MatchesTheEngineDirectly() {
             // The player wrapper must not alter classic behaviour: same move as a bare engine with the same config.
-            var cfg = new AIEngineConfig { AiDepth = 3, TrainingMode = true, DisableParallelRootSearch = true, DisableQuiescenceSearch = true, Seed = 5 };
+            var cfg = TestBoards.FixedConfig(3, new AIEngineConfig { TrainingMode = true, DisableParallelRootSearch = true, Seed = 5 });
             var engine = new AtaxxAIEngine(Prm.Base(), cfg);   // same parameters and the same (default, random) tie rule as the player
             var b = Start.Clone();
             b.ZobristHash = engine.ComputeZobristHash(b, PlayerColor.Red);

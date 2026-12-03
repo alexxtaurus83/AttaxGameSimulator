@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Attax.Agents;
 using Attax.Core;
 using Attax.Play;
 using Xunit;
@@ -7,7 +8,7 @@ using static Attax.Core.AtaxxAIEngine;
 
 namespace Attax.Core.Tests {
     public class StartBoardTests {
-        private static AtaxxAIEngine Referee() => new AtaxxAIEngine(Prm.Base());
+        private static AtaxxAIEngine Referee() => LocalGameRunner.NewReferee();
 
         [Fact]
         public void ParseRange_AcceptsNAndMinMax_AndRejectsBadInput() {
@@ -57,7 +58,8 @@ namespace Attax.Core.Tests {
                 var referee = Referee();
                 var board = StartBoard.Create(referee, 3, 6, rng);
                 ulong blocks = board.BlockedSquares;
-                var e = new AtaxxAIEngine(p, new AIEngineConfig { AiDepth = 2, DisableParallelRootSearch = true, Seed = seed });
+                using var e = new AtaxxAIEngine(p, AiTierResolver.Resolve(AiTierFile.LoadBase(), depth: 2)
+                    .ToEngineConfig(new AIEngineConfig { DisableParallelRootSearch = true, Seed = seed }));
                 var side = PlayerColor.Red;
                 for (int ply = 0; ply < 200 && !referee.IsGameOver(board); ply++) {
                     var legal = referee.GetAllValidMoves(board, side);
