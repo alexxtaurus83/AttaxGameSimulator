@@ -51,8 +51,8 @@ Credit cap is `300`, starting credits `0`, capture reward `10`, footprint reward
 ### 1.3 AI Ability Decision
 
 AI ability usage is driven by `AbilityDecider` in `Attax.Core` (`Abilities/`); details in `AI_ABILITY_TACTICS.md`.
-- Config: `ai-ability-config.json`, explicit `schemaVersion: 2`: `aiAbilitiesEnabled`, `creditValueChips`, `minGainChips`, `maxCandidatesVerified`, `verifyDepthOffset`, `savingEnabled`.
-- Hybrid decision: per-ability tacticians propose, the engine search verifies on a cloned state, and a value gate (`net = gain in chips - price x creditValueChips >= minGainChips`) accepts. No random chance or random ability pick; the same input gives the same decision.
+- Config: `ai-ability-config.json`, explicit `schemaVersion: 1`: `aiAbilitiesEnabled`, `cheapMinGainChips`, `costlyMinGainChips`, `costlyGainPerHundredCredits`, `maxCandidatesVerified`, `verifyDepthOffset`, `savingEnabled`, `savingWindowCredits`, `savingKeepSurplusChips`.
+- Hybrid decision: per-ability tacticians propose, the engine search verifies on a cloned state, and a swing gate (verified chips gained over the best plain move, after the opponent's reply, must reach the cheap bar or the costly bar of `costlyMinGainChips + costlyGainPerHundredCredits x ceil(price / 100)`) accepts; a verified win always casts. No random chance or random ability pick; the same input gives the same decision.
 - Search root filters `ExcludedSources` / `ExcludedDestinations` keep frozen chips and forbidden landings out of the root; `GetBestMove` and training logs are unchanged.
 - `MeasureValues` supplies calibration samples without mutating live state.
 - Bots (`AgentTurnPlanner`) use the bot's own search engine; non-search players never cast abilities.

@@ -75,6 +75,8 @@ namespace Attax.Console.Economy {
         public string Reason { get; set; } = "";
         public float EstimatedGainChips { get; set; }
         public float NetGainChips { get; set; }
+        /// <summary>Bar in chips the cast had to meet; absent in logs written before the swing-gate config.</summary>
+        public float? RequiredGainChips { get; set; }
         public int CandidatesVerified { get; set; }
         public bool AutoPassed { get; set; }
     }

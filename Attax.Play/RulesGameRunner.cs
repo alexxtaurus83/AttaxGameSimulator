@@ -19,7 +19,10 @@ namespace Attax.Agents {
         public AbilityLevelEffect Effect;
         public AbilityReason Reason;
         public float EstimatedGainChips;
+        /// <summary>Verified swing over the plain move minus the bar the cast had to meet (<see cref="RequiredGainChips"/>).</summary>
         public float NetGainChips;
+        /// <summary>The bar in chips the cast had to meet (cheap or costly tier).</summary>
+        public float RequiredGainChips;
         public int CandidatesVerified;
         public bool AutoPassed;
     }
@@ -102,11 +105,8 @@ namespace Attax.Agents {
             AiAbilityConfig? ai = null;
             if (options.Abilities) {
                 var src = options.Ai ?? throw new ArgumentException("Abilities need an AiAbilityConfig.", nameof(options));
-                ai = new AiAbilityConfig {
-                    schemaVersion = src.schemaVersion, aiAbilitiesEnabled = true, creditValueChips = src.creditValueChips,
-                    minGainChips = src.minGainChips, freeCastMinGainChips = src.freeCastMinGainChips,
-                    maxCandidatesVerified = src.maxCandidatesVerified, verifyDepthOffset = src.verifyDepthOffset, savingEnabled = src.savingEnabled
-                };
+                ai = src.Clone();
+                ai.aiAbilitiesEnabled = true;
                 var errors = ai.Validate();
                 if (errors.Count > 0) throw new ArgumentException("Invalid AiAbilityConfig: " + string.Join("; ", errors));
             }
@@ -166,8 +166,8 @@ namespace Attax.Agents {
                     stats.Casts++;
                     result.Casts.Add(new RulesCastRecord {
                         Ply = ply, Side = side, Kind = verdict.Kind, Level = verdict.Level, Cost = outcome.CreditsSpent, Effect = verdict.Effect,
-                        Reason = verdict.Reason, NetGainChips = verdict.NetGainChips,
-                        EstimatedGainChips = verdict.NetGainChips + outcome.CreditsSpent * ai!.creditValueChips,
+                        Reason = verdict.Reason, NetGainChips = verdict.GainChips - verdict.RequiredGainChips,
+                        EstimatedGainChips = verdict.GainChips, RequiredGainChips = verdict.RequiredGainChips,
                         CandidatesVerified = verdict.CandidatesVerified, AutoPassed = outcome.AutoPassed
                     });
                 }
@@ -206,8 +206,9 @@ namespace Attax.Agents {
         }
 
         private static AiAbilityConfig DefaultMeasureConfig() => new AiAbilityConfig {
-            schemaVersion = AiAbilityConfig.CurrentSchemaVersion, aiAbilitiesEnabled = true, creditValueChips = 0f, minGainChips = 0f,
-            maxCandidatesVerified = 8, verifyDepthOffset = 1, savingEnabled = false
+            schemaVersion = AiAbilityConfig.CurrentSchemaVersion, aiAbilitiesEnabled = true, cheapMinGainChips = 0f, costlyMinGainChips = 0f,
+            costlyGainPerHundredCredits = 0f, maxCandidatesVerified = 8, verifyDepthOffset = 1, savingEnabled = false,
+            savingWindowCredits = 0, savingKeepSurplusChips = 0f
         };
 
         private static double Elapsed(long startTimestamp) => (Stopwatch.GetTimestamp() - startTimestamp) * 1000.0 / Stopwatch.Frequency;

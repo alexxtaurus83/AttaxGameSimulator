@@ -69,8 +69,8 @@ namespace Attax.Core.Tests {
             state.RedCredits = state.BlueCredits = 300;
             using var player = PlayerFactory.Create(PlayerSpec.Parse("classic:depth=2"), null!, seed: 123, defaultTrain: false);
             var cfg = new AiAbilityConfig {
-                schemaVersion = AiAbilityConfig.CurrentSchemaVersion, aiAbilitiesEnabled = true, creditValueChips = 0.05f,
-                minGainChips = 0.3f, maxCandidatesVerified = 6, verifyDepthOffset = 1, savingEnabled = false
+                schemaVersion = AiAbilityConfig.CurrentSchemaVersion, aiAbilitiesEnabled = true, cheapMinGainChips = 0.3f,
+                costlyMinGainChips = 0.3f, costlyGainPerHundredCredits = 0f, maxCandidatesVerified = 6, verifyDepthOffset = 1, savingEnabled = false
             };
             var planner = new AgentTurnPlanner(player, cfg);
 
@@ -90,8 +90,9 @@ namespace Attax.Core.Tests {
             state.RedCredits = 300;
             using var player = PlayerFactory.Create(PlayerSpec.Parse("random"), null!, seed: 1, defaultTrain: false);
             var cfg = new AiAbilityConfig {
-                schemaVersion = AiAbilityConfig.CurrentSchemaVersion, aiAbilitiesEnabled = true, creditValueChips = 0f,
-                minGainChips = 0f, maxCandidatesVerified = 8, verifyDepthOffset = 1, savingEnabled = true
+                schemaVersion = AiAbilityConfig.CurrentSchemaVersion, aiAbilitiesEnabled = true, cheapMinGainChips = 0f,
+                costlyMinGainChips = 0f, costlyGainPerHundredCredits = 0f, maxCandidatesVerified = 8, verifyDepthOffset = 1, savingEnabled = true,
+                savingWindowCredits = 60, savingKeepSurplusChips = 2f
             };
             planner_Decide(new AgentTurnPlanner(player, cfg), state);
         }

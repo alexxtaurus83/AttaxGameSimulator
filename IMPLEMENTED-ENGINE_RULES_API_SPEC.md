@@ -233,21 +233,24 @@ The algorithm is zoned: `zoneCount = ceil(sqrt(count))`, `zoneSize = 7 / zoneCou
 
 ## 11. AI ability decision
 
-Files: `Attax.Core/Abilities/*` (`AbilityDecider`, `IAbilityTactician`, nine tacticians, `TacticalSignals`, `TacticalContext`), `Rules/AiAbilityConfig.cs`, `Rules/AiAbilityOptions.cs`, `Rules/ai-ability-config.json` (schema v2). The full description is `AI_ABILITY_TACTICS.md` in AttaxShared `docs/`. The v1 `AiAbilityPolicy`, `AiAbilityChoice` and `UseEngineEvaluator` were removed; the decision is deterministic and consumes no random stream.
+Files: `Attax.Core/Abilities/*` (`AbilityDecider`, `IAbilityTactician`, nine tacticians, `TacticalSignals`, `TacticalContext`), `Rules/AiAbilityConfig.cs`, `Rules/AiAbilityOptions.cs`, `Rules/ai-ability-config.json` (schema v1). The full description is `AI_ABILITY_TACTICS.md` in AttaxShared `docs/`. The v1 `AiAbilityPolicy`, `AiAbilityChoice` and `UseEngineEvaluator` were removed; the decision is deterministic and consumes no random stream.
 
 `ai-ability-config.json` (shipped values):
 
 | Field | Meaning | Shipped |
 |---|---|---|
-| `schemaVersion` | Must be 2 (explicit) | 2 |
+| `schemaVersion` | Must be 4 (explicit) | 4 |
 | `aiAbilitiesEnabled` | Master switch from the file | true |
-| `creditValueChips` | Chips one credit is worth (>= 0) | 0.1 |
-| `minGainChips` | Minimum net gain in chips to cast (>= 0) | 1.0 |
-| `maxCandidatesVerified` | Affordable candidates verified per decision (1..32) | 8 |
+| `cheapMinGainChips` | Required swing in chips for cheap casts (>= 0) | 3.0 |
+| `costlyMinGainChips` | Base required swing for costly casts (>= 0) | 4.0 |
+| `costlyGainPerHundredCredits` | Extra chips per started 100 ByteCode of the paid price (>= 0) | 1.0 |
+| `maxCandidatesVerified` | Affordable candidates verified per decision (1..32) | 12 |
 | `verifyDepthOffset` | Verification depth = `max(1, aiDepth - offset)` (0..4) | 1 |
-| `savingEnabled` | Defer a modest cast for a clearly better one | true |
+| `savingEnabled` | Skip a marginal cast that would put a nearly affordable costly level out of reach | true |
+| `savingWindowCredits` | ByteCode above the balance a costly level may be and still be saved for (0..300) | 60 |
+| `savingKeepSurplusChips` | A surplus at or above this ignores saving (>= 0) | 2.0 |
 
-`AbilityDecider.Decide(state, engine, config, aiDepth, ct)`: baseline search of the plain move, tactician proposals, verification of the top affordable candidates by clone + `TryApply` + search of the actual next side, then `net = (score - plain) / EvalPerChip - cost * creditValueChips >= minGainChips`. `AbilityDecider.MeasureValues` returns per-level `AbilityValueSample`s for the calibration tool. `SearchOptions.ExcludedSources` / `ExcludedDestinations` are root-only search filters for frozen chips and forbidden landings; `AtaxxAIEngine.EvalPerChip(board)` converts score units to chips.
+`AbilityDecider.Decide(state, engine, config, aiDepth, ct)`: baseline search of the plain move, tactician proposals, verification of the top affordable candidates by clone + `TryApply` + search of the actual next side (at least depth 2 after a keep-move cast), then the swing `(score - plain) / EvalPerChip` must reach the cheap bar or the costly bar (`costlyMinGainChips + costlyGainPerHundredCredits * ceil(price / 100)`); a verified win always casts. Candidates rank by win, surplus over the bar, then lower price. `AbilityDecider.MeasureValues` returns per-level `AbilityValueSample`s for the calibration tool. `SearchOptions.ExcludedSources` / `ExcludedDestinations` are root-only search filters for frozen chips and forbidden landings; `AtaxxAIEngine.EvalPerChip(board)` converts score units to chips.
 
 Host flow (`UserSimulator/Attax.Agents/AgentTurnPlanner.cs`): when the config is enabled and the player is a search player, call `Decide`; apply `Action` with `TryApply` if `UseAbility`. Otherwise choose a standard move honouring the restriction masks. Self-play, training and arena runs construct no config.
 ## 12. Source and test map

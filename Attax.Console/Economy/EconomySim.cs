@@ -97,7 +97,7 @@ namespace Attax.Console.Economy {
                 rec.Casts.Add(new EconomyCastRecord {
                     Ply = c.Ply, Side = c.Side.ToString(), Kind = c.Kind.ToString(), Level = c.Level, Cost = c.Cost, Effect = c.Effect.ToString(),
                     Reason = c.Reason.ToString(), EstimatedGainChips = c.EstimatedGainChips, NetGainChips = c.NetGainChips,
-                    CandidatesVerified = c.CandidatesVerified, AutoPassed = c.AutoPassed
+                    RequiredGainChips = c.RequiredGainChips, CandidatesVerified = c.CandidatesVerified, AutoPassed = c.AutoPassed
                 });
             }
             foreach (var v in r.Values) {
