@@ -109,7 +109,7 @@ An ability is usable at `level` in `1..rules.GetMaxLevel(side, kind)` when the p
 | Ability | `ActionKind` | `MaxLevel` | Target | Level Effects (`GetEffect`) |
 |---|---|---|---|---|
 | Super Jump | `Move` (d >= 3, `Level = 1`) | 1 | Empty cell | L1 `ConsumesMove` (vacates source with footprint; flips adjacent enemies) |
-| Chief (`Convert`) | `Convert` | 3 | Enemy chip | L1 `EndsTurn`, L2 `FreeFrozenPlaced`, L3 `Free` (converts enemy chip; no flips) |
+| Convert | `Convert` | 3 | Enemy chip | L1 `EndsTurn`, L2 `FreeFrozenPlaced`, L3 `Free` (converts enemy chip; no flips) |
 | Block | `Block` | 2 | Enemy chip | L1 `EndsTurn`, L2 `Free` (removes enemy chip, places block) |
 | Wall | `Wall` | 1 | Empty cell | L1 `Free` (places block; clears any footprint) |
 | Double Move | `DoubleMove` | 1 | None | L1 `GrantsSecondMove` (`MovesRemainingThisTurn` becomes 2) |
@@ -118,14 +118,12 @@ An ability is usable at `level` in `1..rules.GetMaxLevel(side, kind)` when the p
 | Unblock | `Unblock` | 2 | Blocked cell (`& ~Void`) | L1 `EndsTurn`, L2 `Free` (clears blocked cell) |
 | Bomb | `Bomb` | 3 | Enemy chip | L1 `EndsTurn`, L2 `FreeForbiddenLanding`, L3 `Free` (removes enemy chip; no footprint) |
 
-"Chief" is the game-facing name; the code identifier is `Convert`.
-
 ### 5.2 Credits, board scaling, and footprints
 
 - Names in the engine and on the wire are neutral: credits and footprints. Unity display strings ("ByteCode", "Bug", "Review") never appear in engine code or JSON.
 - Balances are `int` in `[0, economy.maxCredits]`. Rewards are clamped to remaining capacity (long intermediates). Credits never affect who wins.
 - Board scaling (`economy.boardScaling`): `playable = 49 - PopCount(VoidSquares)` computed once at `CreateInitial` / `Restore`. When `economy.enabled` is true, `factor = min(1, max(minFactor, (playable / referencePlayable)^alpha))`, and each level price is `max(previous + roundStep, roundStep * Round(base[level] * factor / roundStep, MidpointRounding.AwayFromZero))`.
-- Capture reward: the victim earns `captureReward` per flipped chip, from Move and Super Clone only. Chief, Block, and Bomb pay nothing.
+- Capture reward: the victim earns `captureReward` per flipped chip, from Move and Super Clone only. Convert, Block, and Bomb pay nothing.
 - Footprints: a jump (distance 2) or Super Jump leaves the actor's footprint on the vacated source cell when the economy is enabled; clones leave none. A cell holds at most one footprint, only on empty playable cells.
 - Landing (destination of Move, Spawn, or Super Clone): an enemy footprint is removed and the lander earns `footprintReward`; an own footprint is removed with no reward. Wall removes any footprint on its cell.
 - Rewards stack: one action can pay the actor the footprint reward and the victim the capture reward.

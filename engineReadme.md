@@ -24,7 +24,7 @@ Credit cap is `300`, starting credits `0`, capture reward `10`, footprint reward
 | Ability | Kind | Levels | Target | Effect | Turn Handling (`AbilityLevelEffect`) |
 |---|---|---|---|---|---|
 | **SuperJump** | `Move` (d >= 3, `Level = 1`) | 1 | Empty cell | Jump of distance >= 3: vacates source (leaves footprint), captures adjacent enemies | L1 `ConsumesMove` (consumes standard move and ability use) |
-| **Convert (Chief)** | `Convert` | 1-3 | Enemy chip | Converts enemy chip to actor's chip without adjacent captures | L1 `EndsTurn`, L2 `FreeFrozenPlaced` (converted chip frozen this turn), L3 `Free` |
+| **Convert** | `Convert` | 1-3 | Enemy chip | Converts enemy chip to actor's chip without adjacent captures | L1 `EndsTurn`, L2 `FreeFrozenPlaced` (converted chip frozen this turn), L3 `Free` |
 | **Block** | `Block` | 1-2 | Enemy chip | Removes enemy chip and places a blocked square | L1 `EndsTurn`, L2 `Free` |
 | **Wall** | `Wall` | 1 | Empty cell | Places a blocked square on empty cell; clears any footprint | L1 `Free` |
 | **DoubleMove** | `DoubleMove` | 1 | None | Arms 2 standard moves for the current player this turn | L1 `GrantsSecondMove` (consumes sole ability use) |
