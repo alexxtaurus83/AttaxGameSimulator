@@ -221,6 +221,14 @@ dotnet run --project Attax.Console -c Release -- economy-sim --boards default --
 
 Pass explicit `true` or `false` for `--abilities` (default `true`) and `--swap-colors` (default `false`). Use `economy-sim --help` for all options. The JSONL still records config fingerprints and a build ID, but source revisions are no longer stamped.
 
+Add `--replay-dir` with `--abilities false` to write a separate v1 move trace. `games.jsonl` retains every game, including capped ones. Each record has the initial board masks and fingerprints, both players' exact move coordinates (including clone sources), and post-move state fingerprints and engine results. `longest-game.json` contains the naturally completed game with the longest measured wall time (ties go to the lowest game index); no selection is written if all games hit the cap. Inspect the natural/capped totals before using the replay. Capture does not change the rules, credits, `--out` summary or training logs, and refuses to overwrite existing replay artifacts.
+
+After the Release build, generate the Gatling fixture with the shipped depth-3 Reasoning profile and its normal quiescence. Use a fresh replay directory and `--parallel 1` for comparable wall times:
+
+```powershell
+dotnet run --project Attax.Console -c Release --no-build -- economy-sim --games 5 --boards default --red 'classic:tier=reasoning' --blue 'classic:tier=reasoning' --abilities false --swap-colors false --opening-plies 0 --sample-values 0 --maxPlies 400 --parallel 1 --seed 20261124 --out runs/real-match/summary.jsonl --replay-dir runs/real-match/replay
+```
+
 ## Game result rule
 
 The game ends immediately when either player has no legal moves (including a colour with 0 pieces), when the board is full, or when neither player can move. The winner is always decided strictly by chip count: the side with more pieces wins, and equal counts draw. There are no passes. A game that reaches the ply cap has no terminal result and falls back to piece counts (recorded as `PlyCap`). Search, self-play, the arena and the trainer all use `AtaxxAIEngine.GetTerminalResult`.

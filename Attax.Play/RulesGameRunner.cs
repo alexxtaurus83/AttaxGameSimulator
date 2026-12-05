@@ -86,6 +86,10 @@ namespace Attax.Agents {
         public int Seed;
         public int OpeningPlies;
         public int OpeningSeed;
+        /// <summary>Observes the initial state synchronously. Do not mutate or retain the borrowed state.</summary>
+        public Action<GameState>? OnStarted;
+        /// <summary>Observes each accepted action synchronously. Do not mutate or retain the borrowed state.</summary>
+        public Action<PlayerColor, GameAction, GameState>? OnActionApplied;
     }
 
     /// <summary>
@@ -112,6 +116,7 @@ namespace Attax.Agents {
             }
 
             var state = GameState.CreateInitial(board, PlayerColor.Red, options.Rules);
+            options.OnStarted?.Invoke(state);
             var result = new RulesGameResult { Playable = state.PlayableCells };
             result.OpeningPosition = state.Board.ZobristHash;
             var openingRandom = options.OpeningPlies > 0 ? new Random(options.OpeningSeed) : null;
@@ -143,6 +148,7 @@ namespace Attax.Agents {
                     var action = ChooseOpeningMove(state, side, openingRandom!);
                     var applyError = AttaxGame.TryApply(state, side, action, out outcome);
                     if (applyError != ActionError.None) throw new InvalidOperationException($"Illegal move chosen for {side}: {applyError}.");
+                    options.OnActionApplied?.Invoke(side, action, state);
                     turnStart = Account(result, options.Rules.economy, side, action.Kind, enemyFootprints, outcome);
                     result.OpeningPliesPlayed++;
                     result.OpeningPosition = state.Board.ZobristHash;
@@ -161,6 +167,7 @@ namespace Attax.Agents {
                         ? $"AbilityDecider chose an illegal action ({plan.AbilityDecision.Kind} L{plan.AbilityDecision.Level}): {err}."
                         : $"Illegal move chosen for {side}: {err}.");
                 }
+                options.OnActionApplied?.Invoke(side, plan.Action, state);
                 if (plan.IsAbility) {
                     var verdict = plan.AbilityDecision;
                     stats.Casts++;

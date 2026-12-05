@@ -2,9 +2,13 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using Attax.Console;
 using Attax.Console.Economy;
+using Attax.Core.Utils;
 using Attax.Data;
+using Attax.Play;
+using Attax.Server.Contracts.Common;
 using CommandLine;
 using Xunit;
 
@@ -86,6 +90,7 @@ namespace Attax.Core.Tests {
                 Assert.False(File.Exists(log + ".tmp"));
                 string first = File.ReadLines(log).First();
                 Assert.StartsWith("{", first);
+                Assert.Single(Directory.GetFileSystemEntries(dir));
                 var record = Assert.Single(EconomyLog.Read(log));
                 Assert.Equal(4, record.OpeningPliesPlayed);
                 Assert.Equal(record.RedTurnStarts, record.RedIncome.TurnStartCredits!.Count);
@@ -94,6 +99,85 @@ namespace Attax.Core.Tests {
             } finally {
                 Directory.Delete(dir, true);
             }
+        }
+
+        [Fact]
+        public void ReplayExport_ReappliesEveryMoveAndKeepsCappedTraceWithoutSelection() {
+            string dir = Path.Combine(Path.GetTempPath(), "attax-replay-" + Guid.NewGuid().ToString("N"));
+            try {
+                string summary = Path.Combine(dir, "summary.jsonl");
+                string replayDir = Path.Combine(dir, "finished");
+                (int exit, string output) Run(params string[] extra) => RunConsole(new[] {
+                    "economy-sim", "--boards", "default", "--games", "1", "--red", "classic:depth=1,qdepth=0",
+                    "--opening-plies", "2", "--parallel", "1", "--out", summary
+                }.Concat(extra).ToArray());
+
+                var invalid = Run("--replay-dir", replayDir);
+                Assert.NotEqual(0, invalid.exit);
+                Assert.Contains("requires --abilities false", invalid.output);
+                Assert.False(Directory.Exists(dir));
+                var conflict = Run("--abilities", "false", "--replay-dir", summary);
+                Assert.NotEqual(0, conflict.exit);
+                Assert.Contains("conflicts", conflict.output);
+
+                var completed = Run("--abilities", "false", "--replay-dir", replayDir);
+                Assert.True(completed.exit == 0, completed.output);
+                string selected = File.ReadAllText(Path.Combine(replayDir, "longest-game.json"));
+                Assert.Equal(selected, File.ReadAllText(Path.Combine(replayDir, "games.jsonl")));
+                var trace = JsonSerializer.Deserialize<EconomyReplay.Trace>(selected, EconomyLog.Json)!;
+                Assert.Equal(1, trace.SchemaVersion);
+                Assert.True(trace.Terminal);
+                Assert.False(trace.Abilities);
+                var rules = EconomyContext.Load(null, null).Rules;
+                var state = GameState.CreateInitial(StartBoard.CreateFromShape(trace.BoardShapeId, trace.Seed), PlayerColor.Red, rules);
+                Assert.Equal(HexFormat.ToHex(rules.Fingerprint()), trace.RulesFingerprint);
+                Assert.Equal(HexFormat.ToHex(0), trace.Initial.BlockedSquaresMask);
+                Assert.Equal(HexFormat.ToHex(state.Board.VoidSquares), trace.Initial.VoidSquaresMask);
+                Assert.Equal(HexFormat.ToHex(state.ComputeFingerprint()), trace.Initial.StateFingerprint);
+                Assert.Equal(0, trace.Initial.ActionCount);
+                Assert.Equal("Red", trace.Initial.SideToMove);
+                Assert.Contains(trace.Moves, row => Math.Max(Math.Abs(row.From[0] - row.To[0]), Math.Abs(row.From[1] - row.To[1])) == 1);
+                foreach (var row in trace.Moves) {
+                    Assert.Equal("Move", row.Kind);
+                    Assert.Equal(row.Side, state.SideToMove.ToString());
+                    var action = GameAction.MoveAction(new Move(row.From[0], row.From[1], row.To[0], row.To[1]));
+                    Assert.Equal(TerminalResult.NotOver, state.Result);
+                    Assert.Equal(ActionError.None, AttaxGame.TryApply(state, state.SideToMove, action, out _));
+                    Assert.Equal(row.Expect.ActionCount, state.ActionCount);
+                    Assert.Equal(row.Expect.SideToMove, state.SideToMove.ToString());
+                    Assert.Equal(row.Expect.StateFingerprint, HexFormat.ToHex(state.ComputeFingerprint()));
+                }
+                string[] results = ["NotOver", "RedWon", "BlueWon", "Draw"];
+                Assert.NotEqual(TerminalResult.NotOver, state.Result);
+                Assert.Equal(results[(int)state.Result], trace.Moves.Last().Expect.EngineResult);
+                Assert.Equal(trace.Moves.Count, Assert.Single(EconomyLog.Read(summary)).Plies);
+                var existing = Run("--abilities", "false", "--replay-dir", replayDir);
+                Assert.NotEqual(0, existing.exit);
+                Assert.Equal(selected, File.ReadAllText(Path.Combine(replayDir, "longest-game.json")));
+                Assert.Equal(2, Directory.GetFileSystemEntries(replayDir).Length);
+
+                string cappedDir = Path.Combine(dir, "capped");
+                var capped = Run("--abilities", "false", "--replay-dir", cappedDir, "--maxPlies", "1");
+                Assert.True(capped.exit == 0, capped.output);
+                Assert.Contains("naturally completed=0, capped=1", capped.output);
+                Assert.False(File.Exists(Path.Combine(cappedDir, "longest-game.json")));
+                var cappedTrace = JsonSerializer.Deserialize<EconomyReplay.Trace>(File.ReadAllText(Path.Combine(cappedDir, "games.jsonl")), EconomyLog.Json)!;
+                Assert.False(cappedTrace.Terminal);
+                Assert.Equal("NotOver", Assert.Single(cappedTrace.Moves).Expect.EngineResult);
+            } finally {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void LongestReplay_UsesFiniteNaturalWallTimeAndBreaksTiesByGameIndex() {
+            var trace = new EconomyReplay.Trace(0, 1, "default", "classic", "classic", 40, true, "", null!, []);
+            var expected = trace with { GameIndex = 1, DurationMs = 50 };
+            Assert.Same(expected, EconomyReplay.SelectLongest([
+                trace with { GameIndex = 3, DurationMs = 50 }, trace,
+                trace with { DurationMs = 100, Terminal = false }, trace with { DurationMs = double.PositiveInfinity }, expected
+            ]));
+            Assert.Null(EconomyReplay.SelectLongest([trace with { Terminal = false }]));
         }
     }
 }

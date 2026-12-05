@@ -190,6 +190,8 @@ namespace Attax.Console {
         public string? Tag { get; set; }
         [Option("out", Required = true, HelpText = "Output .jsonl path (written to .tmp then renamed).")]
         public string Out { get; set; } = "";
+        [Option("replay-dir", HelpText = "Write move-only replay artifacts to this directory (requires --abilities false).")]
+        public string? ReplayDirectory { get; set; }
     }
 
     [Verb("contract-fixtures", HelpText = "Write JSON fixtures (positions, planes, legal actions, symmetry maps, optional model outputs) for the Python parity test.")]

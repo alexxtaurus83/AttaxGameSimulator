@@ -32,6 +32,39 @@ namespace Attax.Core.Tests {
         }
 
         [Fact]
+        public void Capture_ObservesInitialAndAcceptedOpeningAndPlayerActions() {
+            var rules = Context().Rules;
+            var board = StartBoard.CreateFromShape("default", 11);
+            var replay = GameState.CreateInitial(board, PlayerColor.Red, rules);
+            var spec = PlayerSpec.Parse("classic:depth=1,qdepth=0");
+            using var red = PlayerFactory.Create(spec, null!, 12, defaultTrain: false);
+            using var blue = PlayerFactory.Create(spec, null!, 13, defaultTrain: false);
+            var sides = new HashSet<PlayerColor>();
+            bool started = false;
+            var result = RulesGameRunner.Run(board, red, blue, new RulesGameOptions {
+                Rules = rules, Abilities = false, OpeningPlies = 2, OpeningSeed = 5,
+                OnStarted = state => {
+                    Assert.False(started);
+                    Assert.Equal(0, state.ActionCount);
+                    Assert.Equal(replay.ComputeFingerprint(), state.ComputeFingerprint());
+                    started = true;
+                },
+                OnActionApplied = (side, action, state) => {
+                    Assert.True(started);
+                    Assert.Equal(replay.ActionCount + 1, state.ActionCount);
+                    Assert.Equal(side, replay.SideToMove);
+                    Assert.Equal(ActionError.None, AttaxGame.TryApply(replay, side, action, out _));
+                    Assert.Equal(replay.ComputeFingerprint(), state.ComputeFingerprint());
+                    sides.Add(side);
+                }
+            });
+            Assert.Equal(2, result.OpeningPliesPlayed);
+            Assert.True(result.Plies > result.OpeningPliesPlayed);
+            Assert.Equal(result.Plies, replay.ActionCount);
+            Assert.Equal(2, sides.Count);
+        }
+
+        [Fact]
         public void IncomeGame_LogsBalanceAtTurnStartAndRewardsLostToCap() {
             var ctx = Context();
             ctx.Rules.economy.maxCredits = 1;

@@ -20,6 +20,7 @@ namespace Attax.Console.Economy {
         public string Tag = "";
         public EconomyContext Context = null!;
         public Action<int, int>? Progress;
+        public string? ReplayDirectory;
     }
 
     /// <summary>Plays the economy games of one session: stratified boards, seeded openings, optional colour swap.</summary>
@@ -40,20 +41,26 @@ namespace Attax.Console.Economy {
             if (s.Games < 1) throw new ArgumentException("--games must be >= 1.");
             if (s.OpeningPlies < 0 || s.OpeningPlies > 4) throw new ArgumentException("--opening-plies must be in 0..4.");
             if (s.Boards.Count == 0) throw new ArgumentException("No boards selected.");
+            if (s.ReplayDirectory != null) {
+                if (s.Abilities) throw new ArgumentException("--replay-dir requires --abilities false.");
+                EconomyReplay.ValidatePaths(s.ReplayDirectory);
+            }
             var redSpec = PlayerSpec.Parse(s.Red);
             var blueSpec = PlayerSpec.Parse(s.Blue);
             int perOpening = s.SwapColors ? 2 : 1;
             int total = s.Games * perOpening;
             int parallel = s.Parallel > 0 ? s.Parallel : Environment.ProcessorCount;
             var records = new EconomyGameRecord[total];
+            var replays = s.ReplayDirectory == null ? null : new EconomyReplay.Trace[total];
             int done = 0;
 
             Parallel.For(0, total, new ParallelOptions { MaxDegreeOfParallelism = parallel }, index => {
                 int opening = index / perOpening;
                 bool swapped = s.SwapColors && index % 2 == 1;
-                records[index] = PlayGame(s, redSpec, blueSpec, opening, index, swapped);
+                records[index] = PlayGame(s, redSpec, blueSpec, opening, index, swapped, replays);
                 s.Progress?.Invoke(Interlocked.Increment(ref done), total);
             });
+            if (replays != null) EconomyReplay.Write(s.ReplayDirectory!, replays);
             return records.ToList();
         }
 
@@ -62,7 +69,8 @@ namespace Attax.Console.Economy {
 
         internal static int OpeningSeed(int seed, int opening) => Program.CombineSeed(seed, opening * 104729 + 7);
 
-        private static EconomyGameRecord PlayGame(EconomySimSettings s, PlayerSpec redSpec, PlayerSpec blueSpec, int opening, int index, bool swapped) {
+        private static EconomyGameRecord PlayGame(EconomySimSettings s, PlayerSpec redSpec, PlayerSpec blueSpec, int opening, int index, bool swapped,
+            EconomyReplay.Trace[]? replays) {
             string boardId = BoardFor(s.Boards, opening);
             int openingSeed = OpeningSeed(s.Seed, opening);
             var board = StartBoard.CreateFromShape(boardId, openingSeed);
@@ -71,11 +79,15 @@ namespace Attax.Console.Economy {
 
             using var red = PlayerFactory.Create(specRed, null!, Program.CombineSeed(s.Seed, index * 2 + 1), defaultTrain: false);
             using var blue = PlayerFactory.Create(specBlue, null!, Program.CombineSeed(s.Seed, index * 2 + 2), defaultTrain: false);
+            var replay = replays == null ? null : new EconomyReplay();
             var result = RulesGameRunner.Run(board, red, blue, new RulesGameOptions {
                 Rules = s.Context.Rules, Ai = s.Context.Ai, Abilities = s.Abilities, MaxActions = s.MaxPlies,
                 SampleValues = s.SampleValues, Seed = Program.CombineSeed(s.Seed, opening * 17 + 3),
-                OpeningPlies = s.OpeningPlies, OpeningSeed = Program.CombineSeed(openingSeed, 131)
+                OpeningPlies = s.OpeningPlies, OpeningSeed = Program.CombineSeed(openingSeed, 131),
+                OnStarted = replay == null ? null : replay.OnStarted,
+                OnActionApplied = replay == null ? null : replay.OnActionApplied
             });
+            if (replays != null) replays[index] = replay!.Complete(index, openingSeed, boardId, specRed.ToString(), specBlue.ToString(), s.Context.Rules, result);
             return ToRecord(s, result, boardId, openingSeed, index, swapped, specRed, specBlue);
         }
 
