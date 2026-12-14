@@ -66,7 +66,7 @@ namespace Attax.Console {
 
             var pairs = new PairOutcome[o.Pairs];
             var s1 = new PlayerStats(); var s2 = new PlayerStats();
-            object statsLock = new();
+            System.Threading.Lock statsLock = new();
             var wall = Stopwatch.StartNew();
             int done = 0;
             int finished = 0;                 // pairs [0, finished) are complete and scored

@@ -330,7 +330,7 @@ dotnet run --project Attax.Console -c Release -- arena --p1 "classic:tier=core" 
 `ClassicRegressionTests` (Stage 1) and `RefactorGoldenTests` (recorded on the engine before the `EngineParams` refactor) hold digests of fixed-seed games: moves, node counts and every root move's strategic/bonus/final score, in training and normal mode, with and without quiescence, at depths 2 to 4, plus raw evaluator output on 8,000 positions. Default `EngineParams` must reproduce all of them bit for bit; `EngineParamsTests` additionally checks the precomputed weight tables against the original formulas for every piece count, and that every single parameter has an observable effect.
 ## Gotchas
 
-- The Console, ONNX and test projects target `net9.0`.
+- All six simulator projects (`Attax.Console`, `Attax.Data`, `Attax.Eval.OnnxRuntime`, `Attax.Model`, `Attax.Play`, `Attax.Core.Tests`) target `net11.0`.
 - `Attax.Core` must stay free of model, ONNX and file/format code: it is copied into Unity. `Attax.Model` holds everything that only training needs; a test-time grep for `Attax.Model|ActionCodec|OnnxRuntime` inside `Attax.Core` should find nothing.
 - `data/` and `models/` (generated logs, checkpoints, ONNX) and all `bin/` / `obj/` folders are git-ignored.
 - Every `selfplay` run needs its own `--seed` (or `--generation`): the same pair recreates the same games, and the trainer refuses to load two files that contain the same game.

@@ -62,7 +62,7 @@ if not defined BLOCKED set "BLOCKED=0,6"
 rem Last generation to build (0..3). 3 = everything.
 if not defined LAST_GEN set "LAST_GEN=3"
 
-set "CON=Attax.Console\bin\Release\net9.0\publish\Attax.Console.exe"
+set "CON=Attax.Console\bin\Release\net11.0\publish\Attax.Console.exe"
 rem The teacher uses Reasoning in normal mode (null-move pruning on + quiescence). Depth 4 here; for the shipped depth use: set TEACHER=classic:train=false
 rem Tie-break: the ENGINE default is to play one of several equally scored root moves at random (it is not an engine parameter). The console option
 rem --teacherRandomTies defaults to false, so every TEACHER label takes the FIRST of the tied best moves (spec key ties=false: consistent policy labels, and a re-search

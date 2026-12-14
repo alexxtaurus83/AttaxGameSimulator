@@ -4,7 +4,7 @@
        the model contract and its two consumers. Not part of the game: Unity never copies this project, and Attax.Core does
        not reference it. -->
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <RootNamespace>Attax.Model</RootNamespace>

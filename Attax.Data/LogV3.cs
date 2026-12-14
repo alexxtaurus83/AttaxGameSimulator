@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Attax.Core;
 using Attax.Core.Utils;
 using Attax.Model;
@@ -143,7 +144,7 @@ namespace Attax.Data {
 
     /// <summary>Writes whole games atomically (under a lock) so games are contiguous even with parallel producers.</summary>
     public sealed class LogV3Writer : IDisposable {
-        private readonly object gate = new object();
+        private readonly Lock gate = new();
         private readonly FileStream stream;
         private readonly BinaryWriter writer;
         private readonly HashSet<byte> declaredTeachers = new HashSet<byte>();

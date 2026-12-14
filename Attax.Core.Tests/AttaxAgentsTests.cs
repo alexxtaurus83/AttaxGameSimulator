@@ -182,7 +182,7 @@ namespace Attax.Core.Tests {
                     doubleMove = new[] { 120 },
                     spawn = new[] { 60, 75, 90 },
                     superClone = new[] { 150 },
-                    unblock = new[] { 50, 80 },
+                    unblock = new[] { 50, 65, 80 },
                     bomb = new[] { 170, 215, 255 }
                 },
                 boardScaling = new BoardScaling {

@@ -46,7 +46,7 @@ namespace Attax.Console {
             long nodes = 0, searchMoves = 0, fallbacks = 0, teacherNodes = 0;
             int done = 0;
             var wall = Stopwatch.StartNew();
-            object progressLock = new();
+            System.Threading.Lock progressLock = new();
 
             Parallel.For(0, o.Games, new ParallelOptions { MaxDegreeOfParallelism = parallel }, i => {
                 int gameSeed = CombineSeed(o.Seed, i);

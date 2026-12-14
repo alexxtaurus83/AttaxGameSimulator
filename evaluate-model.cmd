@@ -25,7 +25,7 @@ if "%~1"=="" (
 set "MODEL=%~1"
 set "PAIRS=%~2"
 if "%PAIRS%"=="" set "PAIRS=100"
-set "CON=Attax.Console\bin\Release\net9.0\publish\Attax.Console.exe"
+set "CON=Attax.Console\bin\Release\net11.0\publish\Attax.Console.exe"
 if not exist "%CON%" dotnet publish Attax.Console\Attax.Console.csproj -c Release --nologo
 if errorlevel 1 exit /b 1
 

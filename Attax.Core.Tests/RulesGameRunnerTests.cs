@@ -121,7 +121,7 @@ namespace Attax.Core.Tests {
             Assert.Equal(noSamples.Plies, r.Plies);
             Assert.Equal(noSamples.Winner, r.Winner);
             var first = r.Values[0];
-            Assert.Equal(17, first.Values.Count);
+            Assert.Equal(18, first.Values.Count);
             Assert.All(r.Values.SelectMany(v => v.Values), s => Assert.True(!s.GainChips.HasValue || (s.GainChips > 0 && !float.IsInfinity(s.GainChips.Value))));
         }
 
@@ -241,7 +241,7 @@ namespace Attax.Core.Tests {
             foreach (var v in res.Values) {
                 int sideEnd = v.Side == PlayerColor.Red ? res.Red.OwnTurns : res.Blue.OwnTurns;
                 Assert.InRange(v.OwnTurn, 4, sideEnd - 4);
-                Assert.Equal(17, v.Values.Count);
+                Assert.Equal(18, v.Values.Count);
             }
             Assert.Equal(res.Values.Count, res.Values.Select(v => (v.Side, v.OwnTurn)).Distinct().Count());
             Assert.Equal(res.Casts.Count, res.Casts.Select(c => (c.Side, c.Ply)).Distinct().Count());
