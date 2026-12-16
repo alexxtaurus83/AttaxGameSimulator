@@ -86,6 +86,7 @@ namespace Attax.Agents {
         public int Seed;
         public int OpeningPlies;
         public int OpeningSeed;
+        public IAbilityTraceSink? AbilityTrace;
         /// <summary>Observes the initial state synchronously. Do not mutate or retain the borrowed state.</summary>
         public Action<GameState>? OnStarted;
         /// <summary>Observes each accepted action synchronously. Do not mutate or retain the borrowed state.</summary>
@@ -110,7 +111,6 @@ namespace Attax.Agents {
             if (options.Abilities) {
                 var src = options.Ai ?? throw new ArgumentException("Abilities need an AiAbilityConfig.", nameof(options));
                 ai = src.Clone();
-                ai.aiAbilitiesEnabled = true;
                 var errors = ai.Validate();
                 if (errors.Count > 0) throw new ArgumentException("Invalid AiAbilityConfig: " + string.Join("; ", errors));
             }
@@ -125,8 +125,8 @@ namespace Attax.Agents {
             bool turnStart = true;
 
             var planners = new Dictionary<IPlayer, AgentTurnPlanner> {
-                [red] = new AgentTurnPlanner(red, ai),
-                [blue] = new AgentTurnPlanner(blue, ai)
+                [red] = new AgentTurnPlanner(red, ai, options.AbilityTrace, (uint)options.Seed),
+                [blue] = new AgentTurnPlanner(blue, ai, options.AbilityTrace, (uint)options.Seed)
             };
             while (state.Result == TerminalResult.NotOver && state.ActionCount < options.MaxActions) {
                 PlayerColor side = state.SideToMove;

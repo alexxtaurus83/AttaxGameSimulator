@@ -15,6 +15,12 @@ namespace Attax.Console {
                 if (option.Equals("--replay-dir", StringComparison.OrdinalIgnoreCase)
                     && (i + 1 == args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal)))
                     throw new ArgumentException("--replay-dir expects a directory path.");
+                if (option.Equals("--trace-out", StringComparison.OrdinalIgnoreCase) &&
+                    (i + 1 == args.Length || args[i + 1].StartsWith("-", StringComparison.Ordinal)))
+                    throw new ArgumentException("--trace-out expects a file path.");
+                if (option.Equals("--trace-sample", StringComparison.OrdinalIgnoreCase) &&
+                    (i + 1 == args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal)))
+                    throw new ArgumentException("--trace-sample expects a positive integer.");
             }
         }
 
@@ -29,12 +35,14 @@ namespace Attax.Console {
             bool swapColors = ReadEconomyBoolean("swap-colors", o.SwapColors, false);
             bool abilities = ReadEconomyBoolean("abilities", o.Abilities, true);
             if (o.ReplayDirectory != null) EconomyReplay.ValidatePaths(o.ReplayDirectory, o.Out);
+            if (o.TraceOut != null) TraceLog.ValidatePaths(o.TraceOut, o.Out, o.Rules, o.AiConfig);
+            if (o.TraceOut != null && o.ReplayDirectory != null) EconomyReplay.ValidatePaths(o.ReplayDirectory, o.TraceOut);
             var ctx = EconomyContext.Load(o.Rules, o.AiConfig);
             var settings = new EconomySimSettings {
                 Boards = EconomySim.ResolveBoards(o.Boards), Games = o.Games, Red = o.Red, Blue = o.Blue ?? o.Red, SwapColors = swapColors,
                 Abilities = abilities, SampleValues = Math.Max(0, o.SampleValues), OpeningPlies = o.OpeningPlies, MaxPlies = o.MaxPlies, Seed = o.Seed, Parallel = o.Parallel,
                 Tag = string.IsNullOrWhiteSpace(o.Tag) ? Path.GetFileNameWithoutExtension(o.Out) : o.Tag!, Context = ctx,
-                ReplayDirectory = o.ReplayDirectory
+                ReplayDirectory = o.ReplayDirectory, TraceOut = o.TraceOut, TraceSample = o.TraceSample
             };
             PlayerSpec_Check(settings.Red); PlayerSpec_Check(settings.Blue);
             System.Console.WriteLine($"economy-sim: {settings.Boards.Count} board(s), {o.Games} {(settings.SwapColors ? "opening pair(s) = " + 2 * o.Games + " games" : "game(s)")}, red={settings.Red}, blue={settings.Blue}, abilities={settings.Abilities}, sample-values={settings.SampleValues}, rules={ctx.RulesHash}");
@@ -51,6 +59,7 @@ namespace Attax.Console {
             System.Console.WriteLine(EconomySim.SummaryLine(records, clock.Elapsed.TotalSeconds));
             EconomyLog.Write(o.Out, records);
             System.Console.WriteLine($"wrote {records.Count} game record(s) to {o.Out}");
+            if (settings.TraceOut != null) System.Console.WriteLine($"wrote ability decisions to {settings.TraceOut}");
             if (settings.ReplayDirectory != null) {
                 int capped = records.Count(r => !r.Terminal);
                 System.Console.WriteLine($"wrote replay logs to {settings.ReplayDirectory}; naturally completed={records.Count - capped}, capped={capped}");

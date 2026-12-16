@@ -3,6 +3,9 @@ using System.Text;
 using Attax.Client.Protocol;
 using Attax.Core.Utils;
 using Attax.Play;
+using Attax.Server.Contracts.Serialization;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Attax.Console.Economy {
     /// <summary>Simulation inputs and fingerprints written to the JSONL log.</summary>
@@ -26,6 +29,13 @@ namespace Attax.Console.Economy {
             string ap = string.IsNullOrWhiteSpace(aiPath) ? Path.Combine(AppContext.BaseDirectory, "ai-ability-config.json") : aiPath;
 
             var rules = RulesJsonLoader.LoadGameRules(rp, requireExplicitSchemaVersion: false, forbidAbilityAllowance: false);
+            var allowanceToken = JObject.Parse(File.ReadAllText(rp)).GetValue("abilityAllowance", StringComparison.OrdinalIgnoreCase);
+            if (allowanceToken != null && allowanceToken.Type != JTokenType.Null) {
+                rules.abilityAllowance = allowanceToken.ToObject<AbilityAllowance>(JsonSerializer.Create(AttaxRulesJsonSettings.Create()));
+                var errors = rules.Validate();
+                if (errors.Count > 0)
+                    throw new ArgumentException($"Engine rules configuration failed engine validation: {string.Join("; ", errors)}");
+            }
             var ai = RulesJsonLoader.LoadAiAbilityConfig(ap);
 
             string engineHash = EngineParamsFile.Fingerprint(EngineParamsFile.LoadBase());

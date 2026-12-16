@@ -104,9 +104,9 @@ namespace Attax.Core.Tests {
         }
 
         [Fact]
-        public void AgentTurnPlanner_RejectsAV1Config() {
+        public void AgentTurnPlanner_RejectsUnknownAbilityConfigSchema() {
             using var player = PlayerFactory.Create(PlayerSpec.Parse("random"), null!, seed: 1, defaultTrain: false);
-            Assert.Throws<ArgumentException>(() => new AgentTurnPlanner(player, new AiAbilityConfig { schemaVersion = 1 }));
+            Assert.Throws<ArgumentException>(() => new AgentTurnPlanner(player, new AiAbilityConfig { schemaVersion = 2, maxCandidatesVerified = 1 }));
         }
 
         [Fact]

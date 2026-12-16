@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Attax.Console;
 using Attax.Console.Economy;
 using Attax.Core.Utils;
@@ -98,6 +99,68 @@ namespace Attax.Core.Tests {
                 Assert.NotEqual(0, RunConsole("validate-log", "--path", log).exit);
             } finally {
                 Directory.Delete(dir, true);
+            }
+        }
+
+        [Fact]
+        public void AbilityTrace_RejectsReplayArtifactPath() {
+            string dir = Path.Combine(Path.GetTempPath(), "attax-ability-trace-conflict-" + Guid.NewGuid().ToString("N"));
+            var result = RunConsole(["economy-sim", "--out", dir + ".jsonl", "--replay-dir", dir,
+                "--trace-out", Path.Combine(dir, "games.jsonl")]);
+            Assert.NotEqual(0, result.exit);
+            Assert.Contains("conflicts with --replay-dir", result.output);
+            Assert.False(Directory.Exists(dir));
+        }
+
+        [Fact]
+        public void AbilityTrace_SamplesWholeGames_WithoutChangingDecisions_AndPositionsRestore() {
+            string dir = Path.Combine(Path.GetTempPath(), "attax-ability-trace-" + Guid.NewGuid().ToString("N"));
+            try {
+                string tracePath = Path.Combine(dir, "trace.jsonl");
+                string normalPath = Path.Combine(dir, "normal.jsonl");
+                string tracedPath = Path.Combine(dir, "traced.jsonl");
+                string[] args = ["economy-sim", "--boards", "default", "--games", "3", "--seed", "416",
+                    "--red", "classic:depth=1,qdepth=0", "--parallel", "2"];
+                var normal = RunConsole([.. args, "--out", normalPath]);
+                Assert.True(normal.exit == 0, normal.output);
+                var traced = RunConsole([.. args, "--out", tracedPath, "--trace-out", tracePath, "--trace-sample", "2"]);
+                Assert.True(traced.exit == 0, traced.output);
+                var records = EconomyLog.Read(tracedPath);
+                Assert.Equal(EconomySim.DeterministicHash(EconomyLog.Read(normalPath)), EconomySim.DeterministicHash(records));
+
+                var rules = EconomyContext.Load(null, null).Rules;
+                var json = new JsonSerializerOptions(EconomyLog.Json) { IncludeFields = true, Converters = { new JsonStringEnumConverter() } };
+                var games = new System.Collections.Generic.HashSet<int>();
+                int currentGame = -1, casts = 0;
+                foreach (var line in File.ReadLines(tracePath)) {
+                    using var doc = JsonDocument.Parse(line);
+                    var row = doc.RootElement;
+                    int game = row.GetProperty("game").GetInt32();
+                    if (game != currentGame) Assert.True(games.Add(game), "Trace rows interleaved games.");
+                    currentGame = game;
+                    Assert.Equal(1, row.GetProperty("schemaVersion").GetInt32());
+                    Assert.Equal(records[game].RulesHash, row.GetProperty("rulesHash").GetString());
+                    Assert.Equal(records[game].AiConfigHash, row.GetProperty("aiConfigHash").GetString());
+                    var d = row.GetProperty("decision");
+                    ulong Mask(string key) => d.GetProperty(key).GetUInt64();
+                    int Number(string key) => d.GetProperty(key).GetInt32();
+                    var side = d.GetProperty("side").Deserialize<PlayerColor>(json);
+                    var state = GameState.Restore(Mask("redMask"), Mask("blueMask"), Mask("blockedMask"), Mask("redFootprints"), Mask("blueFootprints"),
+                        side, Number("redCredits"), Number("blueCredits"), Number("turnNumber"), Number("actionCount"), Number("movesRemaining"),
+                        Number("abilityActionsUsed"), rules, Mask("voidMask"), Mask("frozenSources"), Mask("forbiddenLandings"));
+                    Assert.Equal(Number("emptyPlayable"), BitboardOps.PopCount(state.Board.EmptySquares()));
+                    Assert.Equal(Number("credits"), state.GetCredits(side));
+                    if (d.TryGetProperty("chosenAction", out var action)) {
+                        Assert.Equal(ActionError.None, AttaxGame.TryApply(state, side, action.Deserialize<GameAction>(json), out _));
+                        Assert.Contains(records[game].Casts, c => c.Ply == Number("actionCount"));
+                        casts++;
+                    }
+                }
+                Assert.Equal(new[] { 0, 2 }, games.OrderBy(i => i));
+                Assert.Equal(records[0].Casts.Count + records[2].Casts.Count, casts);
+                Assert.Equal(3, Directory.GetFiles(dir).Length);
+            } finally {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
             }
         }
 

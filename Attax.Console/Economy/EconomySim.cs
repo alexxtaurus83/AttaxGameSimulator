@@ -21,6 +21,8 @@ namespace Attax.Console.Economy {
         public EconomyContext Context = null!;
         public Action<int, int>? Progress;
         public string? ReplayDirectory;
+        public string? TraceOut;
+        public int TraceSample = 1;
     }
 
     /// <summary>Plays the economy games of one session: stratified boards, seeded openings, optional colour swap.</summary>
@@ -41,6 +43,7 @@ namespace Attax.Console.Economy {
             if (s.Games < 1) throw new ArgumentException("--games must be >= 1.");
             if (s.OpeningPlies < 0 || s.OpeningPlies > 4) throw new ArgumentException("--opening-plies must be in 0..4.");
             if (s.Boards.Count == 0) throw new ArgumentException("No boards selected.");
+            if (s.TraceSample < 1) throw new ArgumentException("--trace-sample must be >= 1.");
             if (s.ReplayDirectory != null) {
                 if (s.Abilities) throw new ArgumentException("--replay-dir requires --abilities false.");
                 EconomyReplay.ValidatePaths(s.ReplayDirectory);
@@ -52,15 +55,17 @@ namespace Attax.Console.Economy {
             int parallel = s.Parallel > 0 ? s.Parallel : Environment.ProcessorCount;
             var records = new EconomyGameRecord[total];
             var replays = s.ReplayDirectory == null ? null : new EconomyReplay.Trace[total];
+            using var trace = s.TraceOut == null ? null : new TraceLog(s.TraceOut);
             int done = 0;
 
             Parallel.For(0, total, new ParallelOptions { MaxDegreeOfParallelism = parallel }, index => {
                 int opening = index / perOpening;
                 bool swapped = s.SwapColors && index % 2 == 1;
-                records[index] = PlayGame(s, redSpec, blueSpec, opening, index, swapped, replays);
+                records[index] = PlayGame(s, redSpec, blueSpec, opening, index, swapped, replays, trace);
                 s.Progress?.Invoke(Interlocked.Increment(ref done), total);
             });
             if (replays != null) EconomyReplay.Write(s.ReplayDirectory!, replays);
+            trace?.Complete();
             return records.ToList();
         }
 
@@ -70,7 +75,7 @@ namespace Attax.Console.Economy {
         internal static int OpeningSeed(int seed, int opening) => Program.CombineSeed(seed, opening * 104729 + 7);
 
         private static EconomyGameRecord PlayGame(EconomySimSettings s, PlayerSpec redSpec, PlayerSpec blueSpec, int opening, int index, bool swapped,
-            EconomyReplay.Trace[]? replays) {
+            EconomyReplay.Trace[]? replays, TraceLog? trace) {
             string boardId = BoardFor(s.Boards, opening);
             int openingSeed = OpeningSeed(s.Seed, opening);
             var board = StartBoard.CreateFromShape(boardId, openingSeed);
@@ -80,14 +85,18 @@ namespace Attax.Console.Economy {
             using var red = PlayerFactory.Create(specRed, null!, Program.CombineSeed(s.Seed, index * 2 + 1), defaultTrain: false);
             using var blue = PlayerFactory.Create(specBlue, null!, Program.CombineSeed(s.Seed, index * 2 + 2), defaultTrain: false);
             var replay = replays == null ? null : new EconomyReplay();
+            int gameSeed = Program.CombineSeed(s.Seed, opening * 17 + 3);
+            var gameTrace = trace != null && index % s.TraceSample == 0
+                ? new TraceLog.GameBuffer(index, openingSeed, gameSeed, boardId, s.Context.RulesHash, s.Context.AiHash) : null;
             var result = RulesGameRunner.Run(board, red, blue, new RulesGameOptions {
                 Rules = s.Context.Rules, Ai = s.Context.Ai, Abilities = s.Abilities, MaxActions = s.MaxPlies,
-                SampleValues = s.SampleValues, Seed = Program.CombineSeed(s.Seed, opening * 17 + 3),
+                SampleValues = s.SampleValues, Seed = gameSeed,
                 OpeningPlies = s.OpeningPlies, OpeningSeed = Program.CombineSeed(openingSeed, 131),
-                OnStarted = replay == null ? null : replay.OnStarted,
+                AbilityTrace = gameTrace, OnStarted = replay == null ? null : replay.OnStarted,
                 OnActionApplied = replay == null ? null : replay.OnActionApplied
             });
             if (replays != null) replays[index] = replay!.Complete(index, openingSeed, boardId, specRed.ToString(), specBlue.ToString(), s.Context.Rules, result);
+            if (gameTrace != null) trace!.Flush(gameTrace);
             return ToRecord(s, result, boardId, openingSeed, index, swapped, specRed, specBlue);
         }
 

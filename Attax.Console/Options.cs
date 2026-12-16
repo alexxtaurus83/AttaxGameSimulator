@@ -192,6 +192,10 @@ namespace Attax.Console {
         public string Out { get; set; } = "";
         [Option("replay-dir", HelpText = "Write move-only replay artifacts to this directory (requires --abilities false).")]
         public string? ReplayDirectory { get; set; }
+        [Option("trace-out", HelpText = "Write ability decisions and candidate verification to a separate JSONL file.")]
+        public string? TraceOut { get; set; }
+        [Option("trace-sample", Default = 1, HelpText = "Trace every Nth game, starting with game zero.")]
+        public int TraceSample { get; set; } = 1;
     }
 
     [Verb("contract-fixtures", HelpText = "Write JSON fixtures (positions, planes, legal actions, symmetry maps, optional model outputs) for the Python parity test.")]
